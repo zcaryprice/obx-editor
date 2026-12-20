@@ -191,6 +191,7 @@ button, input, select { font: inherit; color: inherit; }
 .hub-detail-actions { display: flex; gap: 8px; margin-top: 18px; }
 
 /* ---------- context menu ---------- */
+#snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
 .context-menu { position: fixed; z-index: 9999; min-width: 140px; padding: 4px 0; background: var(--bar); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
 .context-menu-item { padding: 6px 12px; color: var(--text-dim); cursor: pointer; }
 .context-menu-item:hover { background: var(--hover); color: var(--text); }
@@ -289,6 +290,7 @@ button, input, select { font: inherit; color: inherit; }
                 <h3>Appearance</h3>
                 <div class="row"><div class="label">Theme</div><select id="s-theme" class="ctl"></select></div>
                 <div class="row"><div class="label">Interface font<small>Executor window, tabs, console</small></div><input id="s-ui-font" class="ctl" list="fonts-list" spellcheck="false" /></div>
+                <div class="row"><div class="label">Snow<small>Falling snow over the window</small></div><label class="switch"><input id="s-snow" type="checkbox" /><span></span></label></div>
             </div>
 
             <div class="group">
@@ -315,6 +317,7 @@ button, input, select { font: inherit; color: inherit; }
         </div>
     </div>
 </div>
+<canvas id="snow" aria-hidden="true" hidden></canvas>
 <datalist id="fonts-list"></datalist>
 
 <script src="vs/loader.js"></script>
@@ -679,6 +682,106 @@ button, input, select { font: inherit; color: inherit; }
         clearTimeout(sendTimer);
         sendTimer = setTimeout(() => post({ type: 'settings', data: readPanel() }), 350);
     });
+
+    // ---------- snow ----------
+    // One canvas, pointer-events: none, drawn with requestAnimationFrame. The on/off choice lives in this page's
+    // localStorage (not in the host settings), and defaults to on unless the system asks for reduced motion.
+    const SNOW_MAX = 160;           // flakes
+    const SNOW_PER_PX = 1 / 11000;  // flakes per CSS pixel of window area
+    const SNOW_MAX_DT = 0.05;       // seconds; a long pause must not teleport the flakes
+    const snow = { canvas: $('snow'), ctx: null, flakes: [], on: false, raf: 0, last: 0, w: 0, h: 0, dpr: 1 };
+
+    function snowCount(w, h) { return Math.max(0, Math.min(SNOW_MAX, Math.round(w * h * SNOW_PER_PX))); }
+
+    // depth: 0 = far (small, slow, faint) .. 1 = near (large, faster, brighter)
+    function snowFlake(w, h, anywhere) {
+        const depth = Math.random();
+        return {
+            x: Math.random() * w,
+            y: anywhere ? Math.random() * h : -10 - Math.random() * 40,
+            r: 0.7 + depth * 2.1,
+            vy: 18 + depth * 42,                 // px per second
+            sway: 6 + Math.random() * 16,        // px amplitude of the side-to-side drift
+            freq: 0.4 + Math.random() * 0.9,     // radians per second
+            phase: Math.random() * Math.PI * 2,
+            a: 0.3 + depth * 0.5
+        };
+    }
+
+    // pure: moves a flake down; false once it has fully left the bottom edge
+    function snowStep(f, dt, h) {
+        f.y += f.vy * dt;
+        return f.y - f.r <= h;
+    }
+
+    function snowResize() {
+        const c = snow.canvas;
+        snow.w = Math.max(1, window.innerWidth);
+        snow.h = Math.max(1, window.innerHeight);
+        snow.dpr = Math.min(2, window.devicePixelRatio || 1);
+        c.width = Math.round(snow.w * snow.dpr);
+        c.height = Math.round(snow.h * snow.dpr);
+        if (snow.ctx) snow.ctx.setTransform(snow.dpr, 0, 0, snow.dpr, 0, 0);
+
+        const want = snowCount(snow.w, snow.h);
+        while (snow.flakes.length < want) snow.flakes.push(snowFlake(snow.w, snow.h, true));
+        if (snow.flakes.length > want) snow.flakes.length = want;
+    }
+
+    function snowFrame(ts) {
+        if (!snow.on) return;
+        snow.raf = requestAnimationFrame(snowFrame);
+        const dt = snow.last ? Math.min(SNOW_MAX_DT, (ts - snow.last) / 1000) : 0;
+        snow.last = ts;
+
+        const ctx = snow.ctx, t = ts / 1000;
+        ctx.clearRect(0, 0, snow.w, snow.h);
+        ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < snow.flakes.length; i++) {
+            let f = snow.flakes[i];
+            if (!snowStep(f, dt, snow.h)) f = snow.flakes[i] = snowFlake(snow.w, snow.h, false);
+            const x = f.x + Math.sin(t * f.freq + f.phase) * f.sway;
+            ctx.globalAlpha = f.a;
+            ctx.beginPath();
+            ctx.arc(x, f.y, f.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    function setSnow(on) {
+        if (on === snow.on) return;
+        if (on) {
+            snow.ctx = snow.ctx || snow.canvas.getContext('2d');
+            if (!snow.ctx) return;   // no canvas support: stay off
+            snow.on = true;
+            snow.canvas.hidden = false;
+            snow.flakes.length = 0;
+            snowResize();
+            snow.last = 0;
+            snow.raf = requestAnimationFrame(snowFrame);
+        } else {
+            snow.on = false;
+            cancelAnimationFrame(snow.raf);
+            snow.raf = 0;
+            if (snow.ctx) snow.ctx.clearRect(0, 0, snow.w, snow.h);
+            snow.canvas.hidden = true;
+        }
+    }
+
+    (function initSnow() {
+        const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const saved = lsGet('snow', null);
+        const wanted = saved === null ? !reduce : saved === '1';
+        const toggle = $('s-snow');
+        toggle.checked = wanted;
+        toggle.addEventListener('input', e => e.stopPropagation());   // not a host setting: keep the settings sender out of it
+        toggle.addEventListener('change', () => { setSnow(toggle.checked); toggle.checked = snow.on; lsSet('snow', snow.on ? '1' : '0'); });
+        window.addEventListener('resize', () => { if (snow.on) snowResize(); });
+        document.addEventListener('visibilitychange', () => { snow.last = 0; });
+        setSnow(wanted);
+        toggle.checked = snow.on;   // stays off, and shows off, when no canvas context is available
+    })();
 
     // ---------- panel tabs (Settings, Hub) ----------
     function showPanel(id) {
