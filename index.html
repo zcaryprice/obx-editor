@@ -191,7 +191,7 @@ button, input, select { font: inherit; color: inherit; }
 .hub-detail-actions { display: flex; gap: 8px; margin-top: 18px; }
 
 /* ---------- context menu ---------- */
-#snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
+#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
 .context-menu { position: fixed; z-index: 9999; min-width: 140px; padding: 4px 0; background: var(--bar); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
 .context-menu-item { padding: 6px 12px; color: var(--text-dim); cursor: pointer; }
 .context-menu-item:hover { background: var(--hover); color: var(--text); }
@@ -290,7 +290,7 @@ button, input, select { font: inherit; color: inherit; }
                 <h3>Appearance</h3>
                 <div class="row"><div class="label">Theme</div><select id="s-theme" class="ctl"></select></div>
                 <div class="row"><div class="label">Interface font<small>Executor window, tabs, console</small></div><input id="s-ui-font" class="ctl" list="fonts-list" spellcheck="false" /></div>
-                <div class="row"><div class="label">Snow<small>Falling snow over the window</small></div><label class="switch"><input id="s-snow" type="checkbox" /><span></span></label></div>
+                <div class="row"><div class="label">Background effect<small>Auto follows the seasons (northern hemisphere): snow, rain, Matrix, falling leaves</small></div><select id="s-fx" class="ctl"><option value="auto">Auto (by season)</option><option value="snow">Snow</option><option value="rain">Rain</option><option value="matrix">Matrix</option><option value="leaves">Falling leaves</option><option value="off">Off</option></select></div>
             </div>
 
             <div class="group">
@@ -317,7 +317,7 @@ button, input, select { font: inherit; color: inherit; }
         </div>
     </div>
 </div>
-<canvas id="snow" aria-hidden="true" hidden></canvas>
+<canvas id="fx" aria-hidden="true" hidden></canvas>
 <datalist id="fonts-list"></datalist>
 
 <script src="vs/loader.js"></script>
@@ -683,104 +683,208 @@ button, input, select { font: inherit; color: inherit; }
         sendTimer = setTimeout(() => post({ type: 'settings', data: readPanel() }), 350);
     });
 
-    // ---------- snow ----------
-    // One canvas, pointer-events: none, drawn with requestAnimationFrame. The on/off choice lives in this page's
-    // localStorage (not in the host settings), and defaults to on unless the system asks for reduced motion.
-    const SNOW_MAX = 160;           // flakes
-    const SNOW_PER_PX = 1 / 11000;  // flakes per CSS pixel of window area
-    const SNOW_MAX_DT = 0.05;       // seconds; a long pause must not teleport the flakes
-    const snow = { canvas: $('snow'), ctx: null, flakes: [], on: false, raf: 0, last: 0, w: 0, h: 0, dpr: 1 };
+    // ---------- background effects (snow / rain / matrix / leaves) ----------
+    // One canvas, pointer-events: none, drawn with requestAnimationFrame. "Auto" picks the effect from the date
+    // (meteorological seasons, northern hemisphere); the user's choice lives in this page's localStorage, not in the host settings.
+    const FX_MAX_DT = 0.05;   // seconds; a long pause must not teleport the particles
+    const MATRIX_CELL = 18;   // px per glyph cell
+    const MATRIX_GLYPHS = (function () { let g = '0123456789'; for (let c = 0xFF66; c <= 0xFF9D; c++) g += String.fromCharCode(c); return g; })();   // digits + half-width katakana
+    const LEAF_COLORS = ['#d9622b', '#e0912f', '#c2391f', '#e7b93d', '#a85c2a', '#b8431f'];
+    const rnd = (a, b) => a + Math.random() * (b - a);
 
-    function snowCount(w, h) { return Math.max(0, Math.min(SNOW_MAX, Math.round(w * h * SNOW_PER_PX))); }
+    const FX = {
+        snow: {
+            count: (w, h) => Math.min(160, Math.round(w * h / 11000)),
+            begin(ctx) { ctx.fillStyle = '#ffffff'; },
+            // depth: 0 = far (small, slow, faint) .. 1 = near (large, faster, brighter)
+            spawn(w, h, anywhere) {
+                const d = Math.random();
+                return { x: rnd(0, w), y: anywhere ? rnd(0, h) : rnd(-50, -10), r: 0.7 + d * 2.1, vy: 18 + d * 42,
+                         sway: rnd(6, 22), freq: rnd(0.4, 1.3), phase: rnd(0, 6.283), a: 0.3 + d * 0.5 };
+            },
+            step(p, dt, w, h) { p.y += p.vy * dt; return p.y - p.r <= h; },
+            draw(ctx, p, t) {
+                ctx.globalAlpha = p.a;
+                ctx.beginPath();
+                ctx.arc(p.x + Math.sin(t * p.freq + p.phase) * p.sway, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        },
 
-    // depth: 0 = far (small, slow, faint) .. 1 = near (large, faster, brighter)
-    function snowFlake(w, h, anywhere) {
-        const depth = Math.random();
-        return {
-            x: Math.random() * w,
-            y: anywhere ? Math.random() * h : -10 - Math.random() * 40,
-            r: 0.7 + depth * 2.1,
-            vy: 18 + depth * 42,                 // px per second
-            sway: 6 + Math.random() * 16,        // px amplitude of the side-to-side drift
-            freq: 0.4 + Math.random() * 0.9,     // radians per second
-            phase: Math.random() * Math.PI * 2,
-            a: 0.3 + depth * 0.5
-        };
+        rain: {
+            count: (w, h) => Math.min(200, Math.round(w * h / 6500)),
+            begin(ctx) { ctx.strokeStyle = '#a9c9ff'; ctx.lineWidth = 1; },
+            spawn(w, h, anywhere) {
+                const vy = rnd(450, 800), vx = vy * 0.14, sp = Math.hypot(vx, vy);
+                return { x: rnd(-h * 0.2, w), y: anywhere ? rnd(0, h) : rnd(-80, -5), vx, vy, dx: vx / sp, dy: vy / sp, len: rnd(9, 22), a: rnd(0.15, 0.45) };
+            },
+            step(p, dt, w, h) { p.x += p.vx * dt; p.y += p.vy * dt; return p.y - p.len <= h && p.x - p.len <= w + 20; },
+            draw(ctx, p) {
+                ctx.globalAlpha = p.a;
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(p.x - p.dx * p.len, p.y - p.dy * p.len);
+                ctx.stroke();
+            }
+        },
+
+        // one particle per column; the head falls and a fading trail of glyphs follows it
+        matrix: {
+            count: (w) => Math.min(200, Math.floor(w / MATRIX_CELL)),
+            begin(ctx) { ctx.font = (MATRIX_CELL - 4) + 'px "MS Gothic", "Yu Gothic", "Segoe UI Symbol", monospace'; ctx.textBaseline = 'top'; ctx.fillStyle = '#18ff6a'; },
+            spawn(w, h, anywhere, i) {
+                const chars = [];
+                for (let k = 0; k < 48; k++) chars.push(MATRIX_GLYPHS[Math.floor(Math.random() * MATRIX_GLYPHS.length)]);
+                return { x: i * MATRIX_CELL, head: anywhere ? rnd(0, h / MATRIX_CELL) : -rnd(2, 28), speed: rnd(7, 20), len: Math.floor(rnd(7, 22)), chars };
+            },
+            step(p, dt, w, h) {
+                p.head += p.speed * dt;
+                if (Math.random() < 0.3) p.chars[Math.floor(Math.random() * p.chars.length)] = MATRIX_GLYPHS[Math.floor(Math.random() * MATRIX_GLYPHS.length)];
+                return (p.head - p.len) * MATRIX_CELL <= h;
+            },
+            draw(ctx, p) {
+                const head = Math.floor(p.head), n = p.chars.length;
+                for (let k = p.len; k >= 1; k--) {
+                    const row = head - k;
+                    if (row < 0) continue;
+                    ctx.globalAlpha = Math.pow(1 - k / (p.len + 1), 1.6) * 0.34;
+                    ctx.fillText(p.chars[row % n], p.x, row * MATRIX_CELL);
+                }
+                if (head >= 0) {
+                    ctx.globalAlpha = 0.7;
+                    ctx.fillStyle = '#e6ffe9';
+                    ctx.fillText(p.chars[head % n], p.x, head * MATRIX_CELL);
+                    ctx.fillStyle = '#18ff6a';
+                }
+            }
+        },
+
+        leaves: {
+            count: (w, h) => Math.min(70, Math.round(w * h / 22000)),
+            begin() { },
+            spawn(w, h, anywhere) {
+                return { x: rnd(0, w), y: anywhere ? rnd(0, h) : rnd(-50, -10), size: rnd(3.5, 8), vy: rnd(24, 62), sway: rnd(14, 44), freq: rnd(0.5, 1.4),
+                         phase: rnd(0, 6.283), rot: rnd(0, 6.283), spin: rnd(-1.6, 1.6), flut: rnd(0, 6.283), fspeed: rnd(1.5, 3.5),
+                         color: LEAF_COLORS[Math.floor(Math.random() * LEAF_COLORS.length)], a: rnd(0.55, 0.9) };
+            },
+            step(p, dt, w, h) { p.y += p.vy * dt; p.rot += p.spin * dt; p.flut += p.fspeed * dt; return p.y - p.size <= h; },
+            draw(ctx, p, t) {
+                const s = p.size;
+                ctx.save();
+                ctx.translate(p.x + Math.sin(t * p.freq + p.phase) * p.sway, p.y);
+                ctx.rotate(p.rot);
+                ctx.scale(1, Math.max(0.25, Math.abs(Math.cos(p.flut))));   // turning over as it falls
+                ctx.globalAlpha = p.a;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.moveTo(-s, 0);
+                ctx.quadraticCurveTo(0, -s * 0.75, s, 0);
+                ctx.quadraticCurveTo(0, s * 0.75, -s, 0);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+                ctx.lineWidth = 0.8;
+                ctx.beginPath();
+                ctx.moveTo(-s, 0);
+                ctx.lineTo(s, 0);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+    };
+
+    const fx = { canvas: $('fx'), ctx: null, choice: 'auto', name: null, on: false, list: [], raf: 0, last: 0, w: 0, h: 0, dpr: 1 };
+
+    // winter Dec-Feb, spring Mar-May, summer Jun-Aug, fall Sep-Nov (month is 0-11)
+    function fxSeasonFor(month) {
+        if (month === 11 || month <= 1) return 'snow';
+        if (month <= 4) return 'rain';
+        if (month <= 7) return 'matrix';
+        return 'leaves';
     }
 
-    // pure: moves a flake down; false once it has fully left the bottom edge
-    function snowStep(f, dt, h) {
-        f.y += f.vy * dt;
-        return f.y - f.r <= h;
+    function fxResolve(choice, date) {
+        if (choice === 'off') return null;
+        if (FX[choice]) return choice;
+        return fxSeasonFor(date.getMonth());   // 'auto' and anything unrecognised
     }
 
-    function snowResize() {
-        const c = snow.canvas;
-        snow.w = Math.max(1, window.innerWidth);
-        snow.h = Math.max(1, window.innerHeight);
-        snow.dpr = Math.min(2, window.devicePixelRatio || 1);
-        c.width = Math.round(snow.w * snow.dpr);
-        c.height = Math.round(snow.h * snow.dpr);
-        if (snow.ctx) snow.ctx.setTransform(snow.dpr, 0, 0, snow.dpr, 0, 0);
+    function fxResize() {
+        const c = fx.canvas;
+        fx.w = Math.max(1, window.innerWidth);
+        fx.h = Math.max(1, window.innerHeight);
+        fx.dpr = Math.min(2, window.devicePixelRatio || 1);
+        c.width = Math.round(fx.w * fx.dpr);
+        c.height = Math.round(fx.h * fx.dpr);
+        if (fx.ctx) fx.ctx.setTransform(fx.dpr, 0, 0, fx.dpr, 0, 0);
 
-        const want = snowCount(snow.w, snow.h);
-        while (snow.flakes.length < want) snow.flakes.push(snowFlake(snow.w, snow.h, true));
-        if (snow.flakes.length > want) snow.flakes.length = want;
+        const e = FX[fx.name];
+        if (!e) return;
+        const want = Math.max(0, e.count(fx.w, fx.h));
+        while (fx.list.length < want) fx.list.push(e.spawn(fx.w, fx.h, true, fx.list.length));
+        if (fx.list.length > want) fx.list.length = want;
     }
 
-    function snowFrame(ts) {
-        if (!snow.on) return;
-        snow.raf = requestAnimationFrame(snowFrame);
-        const dt = snow.last ? Math.min(SNOW_MAX_DT, (ts - snow.last) / 1000) : 0;
-        snow.last = ts;
+    function fxFrame(ts) {
+        if (!fx.on) return;
+        fx.raf = requestAnimationFrame(fxFrame);
+        const dt = fx.last ? Math.min(FX_MAX_DT, (ts - fx.last) / 1000) : 0;
+        fx.last = ts;
 
-        const ctx = snow.ctx, t = ts / 1000;
-        ctx.clearRect(0, 0, snow.w, snow.h);
-        ctx.fillStyle = '#ffffff';
-        for (let i = 0; i < snow.flakes.length; i++) {
-            let f = snow.flakes[i];
-            if (!snowStep(f, dt, snow.h)) f = snow.flakes[i] = snowFlake(snow.w, snow.h, false);
-            const x = f.x + Math.sin(t * f.freq + f.phase) * f.sway;
-            ctx.globalAlpha = f.a;
-            ctx.beginPath();
-            ctx.arc(x, f.y, f.r, 0, Math.PI * 2);
-            ctx.fill();
+        const e = FX[fx.name], ctx = fx.ctx, t = ts / 1000;
+        ctx.clearRect(0, 0, fx.w, fx.h);
+        e.begin(ctx);
+        for (let i = 0; i < fx.list.length; i++) {
+            let p = fx.list[i];
+            if (!e.step(p, dt, fx.w, fx.h)) p = fx.list[i] = e.spawn(fx.w, fx.h, false, i);
+            e.draw(ctx, p, t);
         }
         ctx.globalAlpha = 1;
     }
 
-    function setSnow(on) {
-        if (on === snow.on) return;
-        if (on) {
-            snow.ctx = snow.ctx || snow.canvas.getContext('2d');
-            if (!snow.ctx) return;   // no canvas support: stay off
-            snow.on = true;
-            snow.canvas.hidden = false;
-            snow.flakes.length = 0;
-            snowResize();
-            snow.last = 0;
-            snow.raf = requestAnimationFrame(snowFrame);
-        } else {
-            snow.on = false;
-            cancelAnimationFrame(snow.raf);
-            snow.raf = 0;
-            if (snow.ctx) snow.ctx.clearRect(0, 0, snow.w, snow.h);
-            snow.canvas.hidden = true;
-        }
+    function fxStop() {
+        fx.on = false;
+        fx.name = null;
+        cancelAnimationFrame(fx.raf);
+        fx.raf = 0;
+        if (fx.ctx) fx.ctx.clearRect(0, 0, fx.w, fx.h);
+        fx.canvas.hidden = true;
     }
 
-    (function initSnow() {
+    function fxStart(name) {
+        fx.ctx = fx.ctx || fx.canvas.getContext('2d');
+        if (!fx.ctx) return;   // no canvas support: stay off
+        fx.name = name;
+        fx.on = true;
+        fx.canvas.hidden = false;
+        fx.list.length = 0;
+        fxResize();
+        fx.last = 0;
+        fx.raf = requestAnimationFrame(fxFrame);
+    }
+
+    // starts, switches or stops the effect so it matches fx.choice and today's date
+    function fxApply() {
+        const name = fxResolve(fx.choice, new Date());
+        if (fx.on && name === fx.name) return;
+        fxStop();
+        if (name) fxStart(name);
+    }
+
+    (function initFx() {
         const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const saved = lsGet('snow', null);
-        const wanted = saved === null ? !reduce : saved === '1';
-        const toggle = $('s-snow');
-        toggle.checked = wanted;
-        toggle.addEventListener('input', e => e.stopPropagation());   // not a host setting: keep the settings sender out of it
-        toggle.addEventListener('change', () => { setSnow(toggle.checked); toggle.checked = snow.on; lsSet('snow', snow.on ? '1' : '0'); });
-        window.addEventListener('resize', () => { if (snow.on) snowResize(); });
-        document.addEventListener('visibilitychange', () => { snow.last = 0; });
-        setSnow(wanted);
-        toggle.checked = snow.on;   // stays off, and shows off, when no canvas context is available
+        let saved = lsGet('fx', null);
+        if (saved === null && lsGet('snow', null) === '0') saved = 'off';   // the earlier snow-only switch
+        fx.choice = saved === null ? (reduce ? 'off' : 'auto') : (saved === 'auto' || saved === 'off' || FX[saved] ? saved : 'auto');
+
+        const select = $('s-fx');
+        select.value = fx.choice;
+        select.addEventListener('input', e => e.stopPropagation());   // not a host setting: keep the settings sender out of it
+        select.addEventListener('change', () => { fx.choice = select.value; lsSet('fx', fx.choice); fxApply(); });
+        window.addEventListener('resize', () => { if (fx.on) fxResize(); });
+        document.addEventListener('visibilitychange', () => { fx.last = 0; if (!document.hidden && fx.choice === 'auto') fxApply(); });
+        setInterval(() => { if (fx.choice === 'auto') fxApply(); }, 3600000);   // a running app notices the season change
+        fxApply();
     })();
 
     // ---------- panel tabs (Settings, Hub) ----------
