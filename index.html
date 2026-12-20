@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>OblivionX editor</title>
+<style>
+/* Poppins resolves if installed, or if a Poppins.ttf sits next to this file; otherwise the stack falls back to Segoe UI */
+@font-face { font-family: 'Poppins'; src: local('Poppins'), local('Poppins Regular'), url('Poppins.ttf'); }
+
+:root {
+    /* theme tokens: overwritten at runtime by applyState() from the C# theme table */
+    --window: #131219; --bar: #0f0e15; --divider: #1f1d2b; --border: #2e2b42;
+    --hover: #1c1a28; --pressed: #252336; --accent: #8b7cf6; --accent-border: #4b4388;
+    --text: #d6d3ec; --text-dim: #8a86a3;
+    --ok: #4ade80; --warn: #e5c07b; --err: #f87171;
+    --ui-font: 'Poppins', 'Segoe UI', sans-serif;
+    --code-font: Consolas, 'Courier New', monospace;
+    --code-size: 14px;
+}
+
+html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background: var(--window); color: var(--text); font: 12px var(--ui-font); }
+button, input, select { font: inherit; color: inherit; }
+
+.app { position: relative; display: flex; flex-direction: column; height: 100%; }
+
+/* ---------- tab strip ---------- */
+.tabs { flex: none; display: flex; align-items: center; gap: 8px; height: 36px; box-sizing: border-box; padding: 0 8px; background: var(--bar); border-bottom: 1px solid var(--divider); }
+.tabs-list { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tabs-list::-webkit-scrollbar { display: none; }
+
+.tab { position: relative; flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-width: 84px; max-width: 170px; height: 26px; padding: 0 6px 0 10px; border: 1px solid var(--border); border-radius: 6px; color: var(--text-dim); cursor: pointer; user-select: none; transition: background-color .15s, color .15s, border-color .15s; }
+.tab:hover { background: var(--hover); color: var(--text); }
+.tab.active { background: var(--hover); color: var(--text); border-color: var(--accent-border); }
+.tab.active::after { content: ""; position: absolute; left: 9px; right: 9px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+
+.tab-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tab-title.editing { text-overflow: clip; background: var(--window); border: 1px solid var(--accent-border); border-radius: 4px; padding: 1px 4px; margin: -2px 0; outline: none; color: var(--text); }
+
+.tab-close { flex: none; display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; opacity: 0; transition: opacity .15s, background-color .15s; }
+.tab:hover .tab-close, .tab.active .tab-close { opacity: .7; }
+.tab-close:hover { opacity: 1 !important; background: var(--pressed); }
+
+.tab.new-tab { min-width: 26px; max-width: 26px; width: 26px; padding: 0; justify-content: center; font-size: 15px; line-height: 1; }
+
+@keyframes tabAppear { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes tabRemove { to { opacity: 0; transform: translateX(-8px); } }
+.tab.new { animation: tabAppear .18s ease-out; }
+.tab.removing { animation: tabRemove .18s ease-out; }
+
+.tools { flex: none; display: flex; align-items: center; gap: 4px; }
+.tool-btn { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; background: transparent; border: 1px solid transparent; border-radius: 6px; color: var(--text-dim); cursor: pointer; transition: background-color .15s, color .15s, border-color .15s; }
+.tool-btn:hover { background: var(--hover); color: var(--text); }
+.tool-btn.on { color: var(--text); border-color: var(--border); }
+.tool-btn svg { width: 14px; height: 14px; }
+
+/* ---------- editor + console ---------- */
+.workspace { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#container { flex: 1 1 auto; min-height: 0; }
+
+.console { position: relative; flex: none; display: flex; flex-direction: column; height: var(--console-h, 140px); min-height: 0; background: var(--bar); border-top: 1px solid var(--divider); }
+.console.hidden { display: none; }
+.console-grip { position: absolute; left: 0; right: 0; top: -4px; height: 8px; cursor: ns-resize; z-index: 2; touch-action: none; }
+.console-head { flex: none; display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 12px; color: var(--text-dim); }
+.console-head .title { flex: 1; }
+.console-head button { height: 20px; padding: 0 8px; background: transparent; border: 1px solid transparent; border-radius: 5px; color: var(--text-dim); cursor: pointer; }
+.console-head button:hover { background: var(--hover); color: var(--text); }
+.console-body { flex: 1; min-height: 0; overflow: auto; padding: 0 12px 8px; font-family: var(--code-font); font-size: calc(var(--code-size) * 0.9); user-select: text; }
+.line { display: flex; gap: 10px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+.line .time { flex: none; color: var(--text-dim); opacity: .55; }
+.line .msg { min-width: 0; }
+.l-info .msg { color: var(--text-dim); }
+.l-output .msg { color: var(--text); }
+.l-ok .msg { color: var(--ok); }
+.l-warn .msg { color: var(--warn); }
+.l-error .msg { color: var(--err); }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 5px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent-border); background-clip: content-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* ---------- settings ---------- */
+.settings { position: absolute; left: 0; right: 0; top: 36px; bottom: 0; z-index: 20; display: none; overflow: auto; background: var(--window); }
+.settings.open { display: block; }
+.settings-inner { max-width: 560px; margin: 0 auto; padding: 14px 20px 24px; }
+.settings-head { display: flex; align-items: center; justify-content: space-between; }
+.settings-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.settings-head button { height: 26px; padding: 0 12px; background: transparent; border: 1px solid var(--border); border-radius: 6px; color: var(--text-dim); cursor: pointer; }
+.settings-head button:hover { background: var(--hover); color: var(--text); border-color: var(--accent-border); }
+.group { margin-top: 18px; }
+.group h3 { margin: 0 0 2px; font-size: 11px; font-weight: 600; color: var(--accent); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--divider); }
+.row .label small { display: block; margin-top: 2px; color: var(--text-dim); font-size: 11px; }
+.ctl { box-sizing: border-box; width: 200px; height: 26px; padding: 0 8px; background: var(--bar); border: 1px solid var(--border); border-radius: 6px; outline: none; }
+.ctl:focus { border-color: var(--accent); }
+.ctl:disabled { opacity: .45; }
+.range { display: flex; align-items: center; gap: 10px; width: 200px; }
+.range input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.range output { width: 30px; text-align: right; color: var(--text-dim); }
+.switch { position: relative; flex: none; width: 34px; height: 18px; }
+.switch input { position: absolute; inset: 0; z-index: 1; margin: 0; opacity: 0; cursor: pointer; }
+.switch span { position: absolute; inset: 0; border-radius: 9px; background: var(--border); transition: background-color .15s; }
+.switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--text); transition: transform .15s; }
+.switch input:checked + span { background: var(--accent); }
+.switch input:checked + span::after { transform: translateX(16px); background: var(--window); }
+
+/* ---------- hub ---------- */
+[hidden] { display: none !important; }
+.hub-inner { max-width: 900px; }
+.hub-bar { display: flex; gap: 8px; margin-top: 14px; }
+.hub-bar .ctl { flex: 1; width: auto; }
+.hub-btn { height: 26px; padding: 0 12px; background: transparent; border: 1px solid var(--border); border-radius: 6px; color: var(--text-dim); cursor: pointer; transition: background-color .15s, color .15s, border-color .15s; }
+.hub-btn:hover:not(:disabled) { background: var(--hover); color: var(--text); border-color: var(--accent-border); }
+.hub-btn:disabled { opacity: .45; cursor: default; }
+.hub-btn.on { background: var(--hover); color: var(--text); border-color: var(--accent-border); }
+.hub-btn.primary { color: var(--accent); border-color: var(--accent-border); }
+.hub-modes { display: flex; gap: 6px; margin-top: 10px; }
+.hub-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; color: var(--text-dim); }
+.hub-filters label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.hub-filters input[type=checkbox] { margin: 0; accent-color: var(--accent); }
+.hub-filters .ctl { width: 150px; margin-left: auto; }
+.hub-status { min-height: 18px; margin-top: 10px; color: var(--text-dim); }
+.hub-status.l-ok { color: var(--ok); }
+.hub-status.l-warn { color: var(--warn); }
+.hub-status.l-error { color: var(--err); }
+
+.hub-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 12px; }
+.hub-list.loading { opacity: .5; }
+.hub-card { display: flex; flex-direction: column; min-width: 0; background: var(--bar); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; cursor: pointer; outline: none; transition: border-color .15s, background-color .15s; }
+.hub-card:hover, .hub-card:focus-visible { background: var(--hover); border-color: var(--accent-border); }
+.hub-thumb, .hub-hero { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: var(--window); }
+.hub-thumb img, .hub-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.hub-thumb .ph, .hub-hero .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--text-dim); font-size: 26px; font-weight: 600; }
+.hub-body { flex: 1; min-width: 0; padding: 8px 10px 4px; }
+.hub-title { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.hub-game { margin-top: 2px; color: var(--text-dim); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hub-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; color: var(--text-dim); font-size: 11px; }
+.badge { padding: 0 6px; line-height: 16px; border: 1px solid var(--border); border-radius: 4px; }
+.badge.ok { color: var(--ok); }
+.badge.warn { color: var(--warn); }
+.badge.err { color: var(--err); }
+.hub-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px 10px; }
+.hub-views { color: var(--text-dim); font-size: 11px; white-space: nowrap; }
+.hub-actions { display: flex; gap: 6px; }
+.hub-pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; color: var(--text-dim); }
+
+.hub-detail-top { margin-top: 14px; }
+.hub-detail-head { display: flex; gap: 16px; margin-top: 12px; align-items: flex-start; }
+.hub-hero { flex: none; width: 300px; max-width: 45%; border: 1px solid var(--border); border-radius: 8px; }
+.hub-detail-info { flex: 1; min-width: 0; }
+.hub-detail-title { margin: 0; font-size: 16px; font-weight: 600; word-break: break-word; }
+.hub-detail-info .hub-meta { margin-top: 8px; }
+.hub-kv { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; margin-top: 12px; }
+.hub-kv .k { color: var(--text-dim); }
+.hub-kv .v { min-width: 0; word-break: break-word; user-select: text; }
+.hub-section { margin-top: 18px; }
+.hub-section h3 { margin: 0 0 6px; font-size: 11px; font-weight: 600; color: var(--accent); }
+.hub-text { white-space: pre-wrap; word-break: break-word; user-select: text; }
+.hub-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.hub-panel { margin-top: 18px; padding: 12px 14px; background: var(--bar); border: 1px solid var(--border); border-radius: 8px; }
+.hub-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.hub-panel-head h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--text); }
+.hub-panel-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.hub-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; color: var(--text-dim); }
+.hub-line.warn { color: var(--warn); font-weight: 600; }
+.hub-viewer { height: 260px; margin-top: 10px; border: 1px solid var(--divider); border-radius: 6px; overflow: hidden; }
+.hub-small { margin-top: 6px; color: var(--text-dim); font-size: 11px; }
+.hub-source { margin: 0; max-height: 280px; overflow: auto; padding: 10px 12px; background: var(--bar); border: 1px solid var(--border); border-radius: 6px; font-family: var(--code-font); font-size: calc(var(--code-size) * 0.9); white-space: pre; user-select: text; }
+.hub-note { margin-top: 10px; color: var(--warn); }
+.hub-detail-actions { display: flex; gap: 8px; margin-top: 18px; }
+
+/* ---------- context menu ---------- */
+.context-menu { position: fixed; z-index: 9999; min-width: 140px; padding: 4px 0; background: var(--bar); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+.context-menu-item { padding: 6px 12px; color: var(--text-dim); cursor: pointer; }
+.context-menu-item:hover { background: var(--hover); color: var(--text); }
+</style>
+</head>
+
+<body>
+<div class="app">
+    <div class="tabs">
+        <div id="tabs-container" class="tabs-list"></div>
+        <div class="tools">
+            <button id="btn-console" class="tool-btn" title="Toggle console">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                <span>Console</span>
+            </button>
+            <button id="btn-hub" class="tool-btn" title="Script hub">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                <span>Hub</span>
+            </button>
+            <button id="btn-settings" class="tool-btn" title="Settings">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="8" stroke-width="3" stroke-dasharray="2.4 2.6"/><circle cx="12" cy="12" r="6" stroke-width="2"/><circle cx="12" cy="12" r="2.2" stroke-width="2"/></svg>
+                <span>Settings</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="workspace" id="workspace">
+        <div id="container"></div>
+        <div id="console" class="console hidden">
+            <div id="console-grip" class="console-grip"></div>
+            <div class="console-head">
+                <span class="title">Console</span>
+                <button id="console-clear">Clear</button>
+                <button id="console-close" title="Hide console">&#10005;</button>
+            </div>
+            <div id="console-body" class="console-body"></div>
+        </div>
+    </div>
+
+    <div id="hub" class="settings hub">
+        <div class="settings-inner hub-inner">
+            <div class="settings-head"><h2>Script Hub</h2><button id="hub-done">Done</button></div>
+            <div id="hub-status" class="hub-status"></div>
+
+            <div id="hub-browse">
+                <div class="hub-bar">
+                    <input id="hub-q" class="ctl" placeholder="Search scripts" spellcheck="false" maxlength="100" />
+                    <button id="hub-search" class="hub-btn primary">Search</button>
+                </div>
+                <div class="hub-modes">
+                    <button id="hub-mode-browse" class="hub-btn on">Browse</button>
+                    <button id="hub-mode-trending" class="hub-btn">Trending</button>
+                </div>
+                <div class="hub-filters">
+                    <label><input id="hub-hide-patched" type="checkbox" checked /> Hide patched</label>
+                    <label><input id="hub-no-key" type="checkbox" /> No key system</label>
+                    <label><input id="hub-verified" type="checkbox" /> Verified only</label>
+                    <label><input id="hub-universal" type="checkbox" /> Universal only</label>
+                    <select id="hub-sort" class="ctl">
+                        <option value="updatedAt">Recently updated</option>
+                        <option value="views">Most viewed</option>
+                        <option value="likeCount">Most liked</option>
+                        <option value="createdAt">Newest</option>
+                        <option value="accuracy">Best match (search)</option>
+                    </select>
+                </div>
+
+                <div id="hub-list" class="hub-list"></div>
+                <div id="hub-pager" class="hub-pager">
+                    <button id="hub-prev" class="hub-btn">Prev</button>
+                    <span id="hub-page"></span>
+                    <button id="hub-next" class="hub-btn">Next</button>
+                </div>
+            </div>
+
+            <div id="hub-detail" hidden>
+                <div class="hub-detail-top"><button id="hub-back" class="hub-btn">&larr; Back</button></div>
+                <div id="hub-detail-body"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="settings" class="settings">
+        <div class="settings-inner">
+            <div class="settings-head"><h2>Settings</h2><button id="settings-done">Done</button></div>
+
+            <div class="group">
+                <h3>Appearance</h3>
+                <div class="row"><div class="label">Theme</div><select id="s-theme" class="ctl"></select></div>
+                <div class="row"><div class="label">Interface font<small>Executor window, tabs, console</small></div><input id="s-ui-font" class="ctl" list="fonts-list" spellcheck="false" /></div>
+            </div>
+
+            <div class="group">
+                <h3>Editor</h3>
+                <div class="row"><div class="label">Editor font<small>Any installed font; also used by the console</small></div><input id="s-code-font" class="ctl" list="fonts-list" spellcheck="false" /></div>
+                <div class="row"><div class="label">Font size</div><div class="range"><input id="s-code-size" type="range" min="10" max="28" step="1" /><output id="s-code-size-out"></output></div></div>
+            </div>
+
+            <div class="group">
+                <h3>Discord</h3>
+                <div class="row"><div class="label">Rich Presence<small>Shows OblivionX and attach status on your profile</small></div><label class="switch"><input id="s-rpc" type="checkbox" /><span></span></label></div>
+            </div>
+
+            <div class="group">
+                <h3>Privacy</h3>
+                <div class="row"><div class="label">Hide executor from capture<small>Screenshots and screen recorders won't see this window</small></div><label class="switch"><input id="s-hide" type="checkbox" /><span></span></label></div>
+            </div>
+        </div>
+    </div>
+</div>
+<datalist id="fonts-list"></datalist>
+
+<script src="vs/loader.js"></script>
+<script>
+    // ---------- helpers ----------
+    const $ = id => document.getElementById(id);
+    const post = msg => { try { if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(msg); } catch (e) { } };
+    const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
+    const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+    const quoteFont = n => '"' + String(n).replace(/["\\]/g, '') + '"';
+    const fontStack = (name, fallback) => (name ? quoteFont(name) + ', ' : '') + fallback;
+    const UI_FALLBACK = '"Segoe UI", sans-serif';
+    const CODE_FALLBACK = 'Consolas, "Courier New", monospace';
+
+    // REMOVE DEFAULT BROWSER RIGHT CLICK
+    document.addEventListener("contextmenu", e => e.preventDefault());
+
+    let __ctxMenu = null;
+    function showContextMenu(x, y, items) {
+        if (__ctxMenu) __ctxMenu.remove();
+        const menu = document.createElement("div");
+        menu.className = "context-menu";
+        items.forEach(i => {
+            const el = document.createElement("div");
+            el.className = "context-menu-item";
+            el.textContent = i.label;
+            el.onclick = () => { i.action(); menu.remove(); };
+            menu.appendChild(el);
+        });
+        menu.style.left = x + "px";
+        menu.style.top = y + "px";
+        document.body.appendChild(menu);
+        __ctxMenu = menu;
+        document.addEventListener("click", () => menu.remove(), { once: true });
+    }
+
+    // ---------- editor state ----------
+    require.config({ paths: { 'vs': 'vs' } });
+
+    let editor;
+    let Proposals = [];
+    let currentTab = null;
+    let tabs = [];
+    const BRIDGE_VERSION = 1;    // must match BridgeVersion in MainWindow.xaml.cs; bump both when a bridge message changes
+    const panels = {};           // panel tabs (Settings, Hub): id -> { title, view, button, tab, onOpen }
+    let activePanel = null;      // id of the panel whose view is showing, or null while a script tab is
+    let hubViewer = null;        // read-only Monaco editor behind the hub's View Raw panel (created on first use)
+    let hubViewerBox = null;
+
+    // mirrors AppSettings in C#; replaced by applyState() once the host answers "ready"
+    let state = {
+        settings: { theme: 'Oblivion', uiFont: 'Poppins', editorFont: 'Consolas', editorFontSize: 14, discordRpc: false, hideFromCapture: false },
+        theme: null
+    };
+
+    // ---------- tabs ----------
+    class Tab {
+        constructor(title, content = '') {
+            this.id = 'tab-' + Math.random().toString(36).substr(2, 9);
+            this.title = title;
+            this.content = content;
+            this.element = null;
+        }
+    }
+
+    function saveTabs() {
+        const tabsData = tabs.map(tab => ({ id: tab.id, title: tab.title, content: tab.content }));
+        lsSet('editorTabs', JSON.stringify(tabsData));
+    }
+
+    function loadTabs() {
+        let tabsData = null;
+        try { tabsData = JSON.parse(lsGet('editorTabs', 'null')); } catch (e) { tabsData = null; }
+        if (Array.isArray(tabsData) && tabsData.length) {
+            tabsData.forEach(tabData => addTab(tabData.title, tabData.content, tabData.id));
+        } else {
+            addTab('New Tab 1', '');
+        }
+    }
+
+    function makeEditable(titleElement, tab) {
+        titleElement.contentEditable = true;
+        titleElement.classList.add('editing');
+        titleElement.focus();
+
+        const range = document.createRange();
+        range.selectNodeContents(titleElement);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+
+        function finishEditing() {
+            titleElement.contentEditable = false;
+            titleElement.classList.remove('editing');
+            const newTitle = titleElement.textContent.trim();
+            if (newTitle) {
+                tab.title = newTitle;
+                saveTabs();
+            } else {
+                titleElement.textContent = tab.title;
+            }
+        }
+
+        titleElement.onblur = finishEditing;
+        titleElement.onkeydown = (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); finishEditing(); }
+            if (e.key === 'Escape') { titleElement.textContent = tab.title; finishEditing(); }
+        };
+    }
+
+    function createTabElement(tab) {
+        const tabElement = document.createElement('div');
+        tabElement.className = 'tab new';
+        tabElement.setAttribute('data-tab-id', tab.id);
+
+        const titleElement = document.createElement('div');
+        titleElement.className = 'tab-title';
+        titleElement.textContent = tab.title;
+        titleElement.ondblclick = (e) => { e.stopPropagation(); makeEditable(titleElement, tab); };
+
+        const closeButton = document.createElement('div');
+        closeButton.className = 'tab-close';
+        closeButton.innerHTML = '&#10005;';
+        closeButton.onclick = (e) => {
+            e.stopPropagation();
+            if (tabs.length > 1) removeTab(tab.id);
+        };
+
+        tabElement.appendChild(titleElement);
+        tabElement.appendChild(closeButton);
+        tabElement.onclick = () => switchTab(tab.id);
+        return tabElement;
+    }
+
+    function createNewTabButton() {
+        const newTabButton = document.createElement('div');
+        newTabButton.className = 'tab new-tab';
+        newTabButton.innerHTML = '+';
+        newTabButton.onclick = () => { addTab('New Tab ' + (tabs.length + 1)); };
+        return newTabButton;
+    }
+
+    function addTab(title, content = '', id = null) {
+        const tab = new Tab(title, content);
+        if (id) tab.id = id;
+        tabs.push(tab);
+
+        const tabsContainer = $('tabs-container');
+        const newTabButton = tabsContainer.querySelector('.new-tab');
+        const anchor = tabsContainer.querySelector('.panel-tab') || newTabButton;
+
+        tab.element = createTabElement(tab);
+        if (anchor) {
+            tabsContainer.insertBefore(tab.element, anchor);
+        } else {
+            tabsContainer.appendChild(tab.element);
+            tabsContainer.appendChild(createNewTabButton());
+        }
+
+        switchTab(tab.id);
+        saveTabs();
+        tab.element.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+        return tab;
+    }
+
+    function removeTab(tabId) {
+        const tabIndex = tabs.findIndex(t => t.id === tabId);
+        if (tabIndex === -1) return;
+        if (tabs.length <= 1) return;
+
+        const tab = tabs[tabIndex];
+        tab.element.classList.add('removing');
+
+        setTimeout(() => {
+            tabs.splice(tabIndex, 1);
+            tab.element.remove();
+            if (currentTab === tabId) {
+                switchTab(tabs[Math.min(tabIndex, tabs.length - 1)].id);
+            }
+            saveTabs();
+        }, 200);
+    }
+
+    function switchTab(tabId) {
+        const tab = tabs.find(t => t.id === tabId);
+        if (!tab) return;
+
+        showPanel(null);   // panel tabs stay open in the strip, only their view hides
+        tabs.forEach(t => { if (t.element) t.element.classList.remove('active'); });
+
+        if (currentTab !== tabId) {
+            if (currentTab) {
+                const oldTab = tabs.find(t => t.id === currentTab);
+                if (oldTab) {
+                    oldTab.content = editor.getValue();
+                    saveTabs();
+                }
+            }
+            editor.setValue(tab.content);
+            currentTab = tabId;
+        }
+        tab.element.classList.add('active');   // outside the if: re-selecting the current tab after Settings must re-highlight it
+    }
+
+    function setupAutosave() {
+        let saveTimeout;
+        editor.onDidChangeModelContent(() => {
+            clearTimeout(saveTimeout);
+            saveTimeout = setTimeout(() => {
+                if (currentTab) {
+                    const tab = tabs.find(t => t.id === currentTab);
+                    if (tab) {
+                        tab.content = editor.getValue();
+                        saveTabs();
+                    }
+                }
+            }, 1);
+        });
+    }
+
+    $('tabs-container').addEventListener('wheel', e => {
+        if (e.deltaY) { $('tabs-container').scrollLeft += e.deltaY; e.preventDefault(); }
+    }, { passive: false });
+
+    // ---------- console ----------
+    const CONSOLE_MAX_LINES = 1000;
+    const consoleEl = $('console');
+    const consoleBody = $('console-body');
+
+    function stamp() {
+        const d = new Date();
+        const p = n => String(n).padStart(2, '0');
+        return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+    }
+
+    function buildLine(level, text) {
+        const line = document.createElement('div');
+        line.className = 'line l-' + (['info', 'output', 'ok', 'warn', 'error'].includes(level) ? level : 'info');
+        const time = document.createElement('span');
+        time.className = 'time';
+        time.textContent = stamp();
+        const msg = document.createElement('span');
+        msg.className = 'msg';
+        msg.textContent = text; // textContent only: game output is untrusted
+        line.appendChild(time);
+        line.appendChild(msg);
+        return line;
+    }
+
+    function pushLines(level, texts) {
+        const stick = consoleBody.scrollHeight - consoleBody.scrollTop - consoleBody.clientHeight < 24;
+        const frag = document.createDocumentFragment();
+        texts.forEach(t => frag.appendChild(buildLine(level, String(t))));
+        consoleBody.appendChild(frag);
+        while (consoleBody.childElementCount > CONSOLE_MAX_LINES) consoleBody.removeChild(consoleBody.firstElementChild);
+        if (stick) consoleBody.scrollTop = consoleBody.scrollHeight;
+    }
+
+    function consoleLog(level, text) { pushLines(level, [text]); }
+    function consoleLogMany(level, lines) { if (Array.isArray(lines) && lines.length) pushLines(level, lines); }
+    function consoleClear() { consoleBody.textContent = ''; }
+
+    function setConsole(open) {
+        consoleEl.classList.toggle('hidden', !open);
+        $('btn-console').classList.toggle('on', open);
+        lsSet('consoleOpen', open ? '1' : '0');
+    }
+
+    function clampConsoleHeight(h) {
+        const max = Math.max(80, $('workspace').clientHeight - 90);
+        return Math.min(Math.max(h, 60), max);
+    }
+
+    (function initConsole() {
+        const saved = parseInt(lsGet('consoleH', '140'), 10);
+        consoleEl.style.setProperty('--console-h', (isNaN(saved) ? 140 : saved) + 'px');
+        setConsole(lsGet('consoleOpen', '1') === '1');
+
+        $('btn-console').onclick = () => setConsole(consoleEl.classList.contains('hidden'));
+        $('console-close').onclick = () => setConsole(false);
+        $('console-clear').onclick = consoleClear;
+
+        const grip = $('console-grip');
+        grip.addEventListener('pointerdown', e => {
+            const startY = e.clientY;
+            const startH = consoleEl.getBoundingClientRect().height;
+            grip.setPointerCapture(e.pointerId);
+            const move = ev => consoleEl.style.setProperty('--console-h', clampConsoleHeight(startH + (startY - ev.clientY)) + 'px');
+            const up = ev => {
+                grip.releasePointerCapture(ev.pointerId);
+                grip.removeEventListener('pointermove', move);
+                grip.removeEventListener('pointerup', up);
+                lsSet('consoleH', String(Math.round(consoleEl.getBoundingClientRect().height)));
+            };
+            grip.addEventListener('pointermove', move);
+            grip.addEventListener('pointerup', up);
+        });
+    })();
+
+    // ---------- settings panel ----------
+    const ctl = {
+        theme: $('s-theme'), uiFont: $('s-ui-font'), codeFont: $('s-code-font'),
+        codeSize: $('s-code-size'), codeSizeOut: $('s-code-size-out'),
+        rpc: $('s-rpc'), hide: $('s-hide')
+    };
+
+    function readPanel() {
+        return {
+            theme: ctl.theme.value,
+            uiFont: ctl.uiFont.value.trim(),
+            editorFont: ctl.codeFont.value.trim(),
+            editorFontSize: parseInt(ctl.codeSize.value, 10),
+            discordRpc: ctl.rpc.checked,
+            hideFromCapture: ctl.hide.checked
+        };
+    }
+
+    // never overwrite a control the user is typing in
+    const setIfIdle = (el, v) => { if (document.activeElement !== el) el.value = v; };
+
+    function syncPanel(s) {
+        if (ctl.theme.value !== s.theme) ctl.theme.value = s.theme;
+        setIfIdle(ctl.uiFont, s.uiFont);
+        setIfIdle(ctl.codeFont, s.editorFont);
+        if (document.activeElement !== ctl.codeSize) ctl.codeSize.value = s.editorFontSize;
+        ctl.codeSizeOut.textContent = ctl.codeSize.value;
+        ctl.rpc.checked = s.discordRpc;
+        ctl.hide.checked = s.hideFromCapture;
+    }
+
+    let sendTimer = 0;
+    $('settings').addEventListener('input', () => {
+        ctl.codeSizeOut.textContent = ctl.codeSize.value;
+        clearTimeout(sendTimer);
+        sendTimer = setTimeout(() => post({ type: 'settings', data: readPanel() }), 350);
+    });
+
+    // ---------- panel tabs (Settings, Hub) ----------
+    function showPanel(id) {
+        activePanel = id;
+        for (const k in panels) {
+            const p = panels[k], on = k === id;
+            p.view.classList.toggle('open', on);
+            p.button.classList.toggle('on', on);
+            if (p.tab) p.tab.classList.toggle('active', on);
+        }
+    }
+
+    function createPanelTab(id) {
+        const el = document.createElement('div');
+        el.className = 'tab panel-tab new';   // no data-tab-id: the script-tab handlers ignore it
+
+        const title = document.createElement('div');
+        title.className = 'tab-title';
+        title.textContent = panels[id].title;
+
+        const close = document.createElement('div');
+        close.className = 'tab-close';
+        close.innerHTML = '&#10005;';
+        close.onclick = e => { e.stopPropagation(); closePanel(id); };
+
+        el.appendChild(title);
+        el.appendChild(close);
+        el.onclick = () => { if (activePanel !== id) openPanel(id); };
+        return el;
+    }
+
+    // opens the panel's tab, or focuses it when it is already open
+    function openPanel(id) {
+        const p = panels[id];
+        if (!p) return;
+        if (!p.tab) {
+            p.tab = createPanelTab(id);
+            const container = $('tabs-container');
+            container.insertBefore(p.tab, container.querySelector('.new-tab'));   // null anchor appends
+        }
+        tabs.forEach(t => { if (t.element) t.element.classList.remove('active'); });
+        showPanel(id);
+        p.tab.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+        if (p.onOpen) p.onOpen();
+    }
+
+    function closePanel(id) {
+        const p = panels[id];
+        if (!p || !p.tab) return;
+        const el = p.tab;
+        const wasActive = activePanel === id;
+        p.tab = null;
+        el.classList.remove('active');
+        el.classList.add('removing');
+        setTimeout(() => el.remove(), 180);
+
+        if (wasActive) {
+            showPanel(null);
+            const cur = tabs.find(t => t.id === currentTab);
+            if (cur && cur.element) cur.element.classList.add('active');
+            if (editor) editor.focus();
+        }
+    }
+
+    function registerPanel(id, title, view, button, onOpen) {
+        panels[id] = { title, view, button, tab: null, onOpen };
+        button.onclick = () => openPanel(id);
+    }
+
+    registerPanel('settings', 'Settings', $('settings'), $('btn-settings'));
+    registerPanel('hub', 'Hub', $('hub'), $('btn-hub'), () => hubOpened());
+    $('settings-done').onclick = () => closePanel('settings');
+    $('hub-done').onclick = () => closePanel('hub');
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Escape' || !activePanel) return;
+        if (activePanel === 'hub' && hubDetailOpen()) { hubBack(); return; }   // details -> list first, then close
+        closePanel(activePanel);
+    });
+
+    // ---------- script hub ----------
+    // The page never talks to ScriptBlox: it asks the host (ScriptHubService.cs), which does the HTTP and answers through
+    // hubList / hubDetails / hubSource / hubNote. Everything from the API is untrusted text and goes in with textContent only;
+    // image URLs are re-checked for https here as well.
+    const HUB_PENDING_MS = 30000;
+    const hubUi = {
+        q: $('hub-q'), sort: $('hub-sort'), status: $('hub-status'), list: $('hub-list'),
+        pager: $('hub-pager'), prev: $('hub-prev'), next: $('hub-next'), page: $('hub-page'),
+        hidePatched: $('hub-hide-patched'), noKey: $('hub-no-key'), verified: $('hub-verified'), universal: $('hub-universal'),
+        modeBrowse: $('hub-mode-browse'), modeTrending: $('hub-mode-trending'),
+        browse: $('hub-browse'), detail: $('hub-detail'), detailBody: $('hub-detail-body')
+    };
+    let hubSeq = 0;               // ids for every request sent to the host
+    let hubListId = 0;            // the list request whose answer is still wanted
+    let hubDetailId = 0;          // the details request whose answer is still wanted (0 = none)
+    let hubDetailEntry = null;    // the list entry the details view was opened from
+    let hubPage = 1, hubTotal = 1, hubMode = 'browse', hubLoaded = false;
+    const hubPending = new Map(); // action id -> { btn, timer }
+
+    function mk(tag, cls, text) {
+        const el = document.createElement(tag);
+        if (cls) el.className = cls;
+        if (text !== undefined) el.textContent = text;
+        return el;
+    }
+
+    function setHubStatus(level, text) {
+        hubUi.status.textContent = text || '';
+        hubUi.status.className = 'hub-status l-' + (['ok', 'warn', 'error'].includes(level) ? level : 'info');
+    }
+
+    function hubDate(s) {
+        const t = Date.parse(s);
+        return isNaN(t) ? '' : new Date(t).toLocaleDateString();
+    }
+
+    function hubQuery() {
+        const q = hubUi.q.value.trim();
+        const kind = hubMode === 'trending' ? 'trending' : (q ? 'search' : 'fetch');
+        const sort = hubUi.sort.value;
+        return {
+            kind, q, page: hubPage,
+            hidePatched: hubUi.hidePatched.checked, noKey: hubUi.noKey.checked,
+            verifiedOnly: hubUi.verified.checked, universalOnly: hubUi.universal.checked,
+            sortBy: sort === 'accuracy' && kind !== 'search' ? 'updatedAt' : sort
+        };
+    }
+
+    function hubSyncMode() {
+        const trending = hubMode === 'trending';
+        hubUi.modeBrowse.classList.toggle('on', !trending);
+        hubUi.modeTrending.classList.toggle('on', trending);
+        hubUi.sort.disabled = trending;   // trending takes no parameters
+    }
+
+    function hubRefresh(resetPage) {
+        if (resetPage) hubPage = 1;
+        hubListId = ++hubSeq;
+        hubUi.list.classList.add('loading');
+        setHubStatus('info', 'Loading...');
+        post({ type: 'hubList', id: hubListId, query: hubQuery() });
+    }
+
+    function hubOpened() {
+        if (!hubLoaded) { hubLoaded = true; hubRefresh(true); }
+        if (!hubDetailOpen()) hubUi.q.focus();
+    }
+
+    function hubBadge(text, cls) { return mk('span', 'badge' + (cls ? ' ' + cls : ''), text); }
+
+    function hubBadges(e) {
+        const row = mk('div', 'hub-meta');
+        if (e.verified) row.appendChild(hubBadge('Verified', 'ok'));
+        if (e.universal) row.appendChild(hubBadge('Universal'));
+        if (e.key) row.appendChild(hubBadge('Key system', 'warn'));
+        if (e.patched) row.appendChild(hubBadge('Patched', 'err'));
+        return row;
+    }
+
+    // placeholder letter underneath, first image that loads on top; tries the next URL when one fails
+    function hubThumb(urls, title, cls) {
+        const box = mk('div', cls);
+        box.appendChild(mk('div', 'ph', (String(title || '').trim()[0] || '?').toUpperCase()));
+        const queue = urls.filter(u => typeof u === 'string' && /^https:\/\//i.test(u));
+        const next = () => {
+            const url = queue.shift();
+            if (!url) return;
+            const img = document.createElement('img');
+            img.alt = '';
+            img.loading = 'lazy';
+            img.decoding = 'async';
+            img.referrerPolicy = 'no-referrer';
+            img.onerror = () => { img.remove(); next(); };
+            img.src = url;
+            box.appendChild(img);
+        };
+        next();
+        return box;
+    }
+
+    function hubCard(e) {
+        const card = mk('div', 'hub-card');
+        card.tabIndex = 0;
+        card.setAttribute('role', 'button');
+        card.appendChild(hubThumb([e.image, e.gameImage], e.title, 'hub-thumb'));
+
+        const body = mk('div', 'hub-body');
+        body.appendChild(mk('div', 'hub-title', String(e.title || e.slug)));
+        if (e.game) body.appendChild(mk('div', 'hub-game', String(e.game)));
+        body.appendChild(hubBadges(e));
+        card.appendChild(body);
+
+        const foot = mk('div', 'hub-foot');
+        foot.appendChild(mk('span', 'hub-views', (Number(e.views) || 0).toLocaleString() + ' views'));
+        const actions = mk('div', 'hub-actions');
+        const load = mk('button', 'hub-btn', 'Load');
+        load.title = 'Open in a new editor tab';
+        load.onclick = ev => { ev.stopPropagation(); hubAct(e, 'load', load); };
+        const run = mk('button', 'hub-btn primary', 'Run');
+        run.title = 'Execute through Quorum';
+        run.onclick = ev => { ev.stopPropagation(); hubAct(e, 'run', run); };
+        actions.appendChild(load);
+        actions.appendChild(run);
+        foot.appendChild(actions);
+        card.appendChild(foot);
+
+        card.onclick = ev => { if (!ev.target.closest('button')) hubOpenDetails(e); };
+        card.onkeydown = ev => { if (ev.key === 'Enter' && ev.target === card) hubOpenDetails(e); };
+        return card;
+    }
+
+    // ----- details view -----
+    function hubDetailOpen() { return !hubUi.detail.hidden; }
+
+    function hubOpenDetails(entry) {
+        hubDetailId = ++hubSeq;
+        hubDetailEntry = entry;
+        hubUi.browse.hidden = true;
+        hubUi.detail.hidden = false;
+        hubRenderDetail(entry, null);   // instant, from the list data
+        setHubStatus('info', 'Loading details...');
+        $('hub').scrollTop = 0;
+        post({ type: 'hubDetails', id: hubDetailId, slug: entry.slug });
+    }
+
+    function hubBack() {
+        hubDetailId = 0;
+        hubDetailEntry = null;
+        hubUi.detail.hidden = true;
+        hubUi.browse.hidden = false;
+        setHubStatus('info', '');
+        $('hub').scrollTop = 0;
+    }
+
+    function hubKv(grid, key, value) {
+        if (!value) return;
+        grid.appendChild(mk('div', 'k', key));
+        grid.appendChild(mk('div', 'v', String(value)));
+    }
+
+    function hubRenderDetail(entry, d) {
+        const body = hubUi.detailBody;
+        body.textContent = '';
+        const title = (d && d.title) || entry.title;
+        const game = (d && d.game) || entry.game;
+
+        const head = mk('div', 'hub-detail-head');
+        head.appendChild(hubThumb([d && d.image, entry.image, d && d.gameImage, entry.gameImage], title, 'hub-hero'));
+
+        const info = mk('div', 'hub-detail-info');
+        info.appendChild(mk('h3', 'hub-detail-title', String(title)));
+        if (game) info.appendChild(mk('div', 'hub-game', String(game)));
+        info.appendChild(hubBadges(entry));
+
+        const kv = mk('div', 'hub-kv');
+        hubKv(kv, 'Owner', d && d.owner ? d.owner + (d.ownerVerified ? ' (verified)' : '') : '');
+        hubKv(kv, 'Views', (Number(entry.views) || 0).toLocaleString());
+        hubKv(kv, 'Published', hubDate(entry.createdAt));
+        hubKv(kv, 'Type', entry.scriptType);
+        hubKv(kv, 'Key link', entry.key && d ? d.keyLink : '');   // shown as plain text on purpose, never as a link
+        info.appendChild(kv);
+        head.appendChild(info);
+        body.appendChild(head);
+
+        const status = hubStatusPanel(entry);
+        if (status) body.appendChild(status);
+
+        if (d && d.features) {
+            const sec = mk('div', 'hub-section');
+            sec.appendChild(mk('h3', '', 'Features'));
+            sec.appendChild(mk('div', 'hub-text', String(d.features)));
+            body.appendChild(sec);
+        }
+        if (d && Array.isArray(d.tags) && d.tags.length) {
+            const sec = mk('div', 'hub-section');
+            sec.appendChild(mk('h3', '', 'Tags'));
+            const tags = mk('div', 'hub-tags');
+            d.tags.forEach(t => tags.appendChild(hubBadge(String(t))));
+            sec.appendChild(tags);
+            body.appendChild(sec);
+        }
+        if (d) body.appendChild(hubRawPanel(entry, d));
+        if (d && d.note) body.appendChild(mk('div', 'hub-note', String(d.note)));
+
+        const actions = mk('div', 'hub-detail-actions');
+        const load = mk('button', 'hub-btn', 'Load into editor');
+        load.onclick = () => hubAct(entry, 'load', load);
+        const run = mk('button', 'hub-btn primary', 'Run');
+        run.onclick = () => hubAct(entry, 'run', run);
+        actions.appendChild(load);
+        actions.appendChild(run);
+        body.appendChild(actions);
+    }
+
+    // Status: only what the list flags say (patched / key / universal / verified). null when there is nothing to show.
+    function hubStatusPanel(entry) {
+        if (!entry.patched && !entry.key && !entry.universal && !entry.verified) return null;
+
+        const panel = mk('div', 'hub-panel');
+        const head = mk('div', 'hub-panel-head');
+        head.appendChild(mk('h3', '', 'Status'));
+        panel.appendChild(head);
+
+        if (entry.patched) {
+            const why = mk('div', 'hub-line');
+            why.appendChild(mk('span', '', "Why it doesn't work"));
+            why.appendChild(hubBadge('Patched', 'err'));
+            panel.appendChild(why);
+            panel.appendChild(mk('div', 'hub-line warn', 'Marked as patched by the uploader.'));
+        }
+
+        const noticed = [];
+        if (entry.key) noticed.push(['Key system', 'warn']);
+        if (entry.universal) noticed.push(['Universal', '']);
+        if (entry.verified) noticed.push(['Verified', 'ok']);
+        if (noticed.length) {
+            const row = mk('div', 'hub-line');
+            row.appendChild(mk('span', '', 'Also noticed'));
+            noticed.forEach(n => row.appendChild(hubBadge(n[0], n[1])));
+            panel.appendChild(row);
+        }
+        return panel;
+    }
+
+    // one persistent read-only Monaco editor; it is re-attached to each rendering of the details view
+    function hubViewerFor(text) {
+        if (!(window.monaco && editor)) return null;
+        if (!hubViewer) {
+            const codeStack = fontStack(state.settings.editorFont, CODE_FALLBACK);
+            hubViewerBox = mk('div', 'hub-viewer');
+            hubViewer = monaco.editor.create(hubViewerBox, {
+                value: '', language: 'lua', readOnly: true, domReadOnly: true,
+                minimap: { enabled: false }, lineNumbers: 'off', glyphMargin: false, folding: false,
+                lineDecorationsWidth: 8, lineNumbersMinChars: 0, scrollBeyondLastLine: false, wordWrap: 'off',
+                renderLineHighlight: 'none', contextmenu: false, overviewRulerLanes: 0, links: false,
+                hideCursorInOverviewRuler: true, automaticLayout: true, padding: { top: 10, bottom: 10 },
+                scrollbar: { alwaysConsumeMouseWheel: false },
+                fontFamily: codeStack, fontSize: Math.max(9, Math.round(state.settings.editorFontSize * 0.9))
+            });
+        }
+        hubViewer.setValue(text);
+        return hubViewerBox;
+    }
+
+    function hubRawPanel(entry, d) {
+        const panel = mk('div', 'hub-panel');
+        const head = mk('div', 'hub-panel-head');
+        head.appendChild(mk('h3', '', 'View Raw'));
+        const actions = mk('div', 'hub-panel-actions');
+        [['Copy Script', 'copy', 'Copy the full script to the clipboard'],
+         ['Copy Loadstring', 'loadstring', 'Copy a loadstring that fetches this script from ScriptBlox'],
+         ['Download', 'download', 'Save the full script as a .lua file']].forEach(([label, action, tip]) => {
+            const b = mk('button', 'hub-btn' + (action === 'loadstring' ? ' primary' : ''), label);
+            b.title = tip;
+            b.onclick = () => hubAct(entry, action, b);
+            actions.appendChild(b);
+        });
+        head.appendChild(actions);
+        panel.appendChild(head);
+
+        if (d.sourcePreview) {
+            const box = hubViewerFor(String(d.sourcePreview));
+            if (box) {
+                panel.appendChild(box);
+                setTimeout(() => { if (hubViewer) hubViewer.layout(); }, 0);
+            } else {
+                panel.appendChild(mk('pre', 'hub-source', String(d.sourcePreview)));   // Monaco not ready: plain text
+            }
+            if (d.sourceTruncated) {
+                panel.appendChild(mk('div', 'hub-small', 'Showing the first ' + d.sourcePreview.length.toLocaleString() + ' of ' + (Number(d.sourceLength) || 0).toLocaleString() + ' characters. Copy Script, Download and Load use the whole script.'));
+            }
+        } else {
+            panel.appendChild(mk('div', 'hub-line', 'No source preview available.'));
+        }
+        return panel;
+    }
+
+    function hubAct(entry, action, btn) {
+        const id = ++hubSeq;
+        btn.disabled = true;
+        const timer = setTimeout(() => hubSettle(id, 'warn', 'No answer from the app (timed out).'), HUB_PENDING_MS);
+        hubPending.set(id, { btn, timer });
+        const verb = { run: 'Running', load: 'Loading', copy: 'Copying', loadstring: 'Building a loadstring for', download: 'Saving' }[action] || 'Working on';
+        setHubStatus('info', verb + ' "' + entry.title + '"...');
+        post({ type: 'hubSource', id, slug: entry.slug, title: entry.title, action });
+    }
+
+    function hubSettle(id, level, text) {
+        const p = hubPending.get(id);
+        if (p) { clearTimeout(p.timer); p.btn.disabled = false; hubPending.delete(id); }
+        if (text) setHubStatus(level, text);
+    }
+
+    // ----- called by the C# host through ExecuteScriptAsync -----
+    function hubList(id, data) {
+        if (id !== hubListId || !data) return;   // an older request answering late
+        hubUi.list.classList.remove('loading');
+        hubTotal = Math.max(1, (data.totalPages | 0) || 1);
+        hubPage = Math.max(1, (data.page | 0) || 1);
+
+        const entries = Array.isArray(data.entries) ? data.entries : [];
+        hubUi.list.textContent = '';
+        entries.forEach(e => hubUi.list.appendChild(hubCard(e)));
+        if (!hubDetailOpen()) setHubStatus('info', entries.length ? '' : 'No scripts found.');
+
+        const paged = hubMode !== 'trending' && hubTotal > 1;
+        hubUi.pager.style.display = paged ? '' : 'none';
+        hubUi.page.textContent = 'Page ' + hubPage + ' / ' + hubTotal;
+        hubUi.prev.disabled = hubPage <= 1;
+        hubUi.next.disabled = hubPage >= hubTotal;
+    }
+
+    function hubDetails(id, d) {
+        if (id !== hubDetailId || !hubDetailEntry || !d) return;   // closed, or a different script was opened since
+        hubRenderDetail(hubDetailEntry, d);
+        setHubStatus('info', '');
+    }
+
+    function hubSource(id, title, text) {
+        hubSettle(id, 'ok', '');
+        if (typeof text !== 'string') return;
+        const name = String(title || 'Hub script').slice(0, 40);
+        addTab(name, text);   // switchTab hides the hub view; the Hub tab stays open
+        setHubStatus('ok', 'Opened "' + name + '" in a new tab.');
+    }
+
+    function hubNote(id, level, text) {
+        if (hubPending.has(id)) hubSettle(id, level, text);
+        else if (id === hubDetailId) setHubStatus(level, text);
+        else if (id === hubListId) { hubUi.list.classList.remove('loading'); setHubStatus(level, text); }
+    }
+
+    $('hub-search').onclick = () => { hubBack(); hubMode = 'browse'; hubSyncMode(); hubRefresh(true); };
+    hubUi.q.addEventListener('keydown', e => { if (e.key === 'Enter') $('hub-search').click(); });
+    hubUi.modeBrowse.onclick = () => { hubMode = 'browse'; hubSyncMode(); hubRefresh(true); };
+    hubUi.modeTrending.onclick = () => { hubMode = 'trending'; hubSyncMode(); hubRefresh(true); };
+    [hubUi.hidePatched, hubUi.noKey, hubUi.verified, hubUi.universal, hubUi.sort].forEach(c => c.addEventListener('change', () => hubRefresh(true)));
+    hubUi.prev.onclick = () => { if (hubPage > 1) { hubPage--; hubRefresh(false); } };
+    hubUi.next.onclick = () => { if (hubPage < hubTotal) { hubPage++; hubRefresh(false); } };
+    $('hub-back').onclick = hubBack;
+    hubUi.pager.style.display = 'none';
+
+    // ---------- theme / fonts / host state ----------
+    const THEME_VARS = {
+        window: '--window', bar: '--bar', divider: '--divider', border: '--border', hover: '--hover', pressed: '--pressed',
+        accent: '--accent', accentBorder: '--accent-border', text: '--text', textDim: '--text-dim'
+    };
+
+    function applyTheme(t) {
+        if (!t) return;
+        const root = document.documentElement.style;
+        for (const k in THEME_VARS) root.setProperty(THEME_VARS[k], t[k]);
+        if (!window.monaco || !editor) return;
+
+        const c = h => h.replace('#', '');
+        monaco.editor.defineTheme('executor', {
+            base: 'vs-dark',
+            inherit: true,
+            colors: {
+                'editor.background': t.window,
+                'editor.foreground': t.text,
+                'editorGutter.background': t.window,
+                'editorLineNumber.foreground': t.comment,
+                'editorLineNumber.activeForeground': t.textDim,
+                'editorCursor.foreground': t.accent,
+                'editor.selectionBackground': t.accent + '33',
+                'editor.inactiveSelectionBackground': t.accent + '1f',
+                'editor.lineHighlightBackground': t.hover,
+                'editor.lineHighlightBorder': t.hover,
+                'editorWidget.background': t.bar,
+                'editorWidget.border': t.border,
+                'editorSuggestWidget.background': t.bar,
+                'editorSuggestWidget.border': t.border,
+                'editorSuggestWidget.selectedBackground': t.pressed,
+                'editorHoverWidget.background': t.bar,
+                'editorHoverWidget.border': t.border,
+                'scrollbarSlider.background': t.border + '99',
+                'scrollbarSlider.hoverBackground': t.accentBorder + 'b3',
+                'scrollbarSlider.activeBackground': t.accentBorder,
+                'minimap.background': t.window
+            },
+            rules: [
+                { token: '', foreground: c(t.text) },
+                { token: 'identifier', foreground: c(t.text) },
+                { token: 'keyword', foreground: c(t.keyword) },
+                { token: 'predefined', foreground: c(t.fn) },
+                { token: 'string', foreground: c(t.str) },
+                { token: 'number', foreground: c(t.number) },
+                { token: 'comment', foreground: c(t.comment) },
+                { token: 'operator', foreground: c(t.textDim) },
+                { token: 'delimiter', foreground: c(t.textDim) }
+            ]
+        });
+        monaco.editor.setTheme('executor');
+    }
+
+    function applyFonts(s) {
+        const root = document.documentElement.style;
+        const codeStack = fontStack(s.editorFont, CODE_FALLBACK);
+        root.setProperty('--ui-font', fontStack(s.uiFont, UI_FALLBACK));
+        root.setProperty('--code-font', codeStack);
+        root.setProperty('--code-size', s.editorFontSize + 'px');
+        if (window.monaco && editor) {
+            editor.updateOptions({ fontFamily: codeStack, fontSize: s.editorFontSize });
+            if (hubViewer) hubViewer.updateOptions({ fontFamily: codeStack, fontSize: Math.max(9, Math.round(s.editorFontSize * 0.9)) });
+            if (monaco.editor.remeasureFonts) monaco.editor.remeasureFonts();
+        }
+    }
+
+    function fillOptions(select, names) {
+        select.textContent = '';
+        names.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; select.appendChild(o); });
+    }
+
+    // called by the C# host: window.chrome.webview -> ExecuteScriptAsync("applyState({...})")
+    function applyState(st) {
+        if (!st || !st.settings) return;
+        if (Array.isArray(st.themes)) fillOptions(ctl.theme, st.themes);
+        if (Array.isArray(st.fonts)) fillOptions($('fonts-list'), st.fonts);
+        state = { settings: st.settings, theme: st.theme || state.theme };
+        applyTheme(state.theme);
+        applyFonts(state.settings);
+        syncPanel(state.settings);
+    }
+
+    // ---------- original globals (kept for external callers) ----------
+    var enableAntiSkid;
+    var disableAntiSkid;
+    var SetText;
+    var ShowMinimap;
+    var HideMinimap;
+    var EnableAutoComplete;
+    var DisableAutoComplete;
+    var GetText;
+    var AddIntellisense;
+    var Refresh;
+
+    require(['vs/editor/editor.main'], function () {
+        monaco.languages.registerCompletionItemProvider('lua', {
+            provideCompletionItems: function () { return Proposals; },
+            triggerCharacters: ['.', ':', '"']
+        });
+
+        editor = monaco.editor.create($('container'), {
+            language: 'lua',
+            theme: 'vs-dark',
+            automaticLayout: true,
+            acceptSuggestionOnEnter: 'smart',
+            cursorSmoothCaretAnimation: true,
+            suggestOnTriggerCharacters: true,
+            suggestSelection: 'recentlyUsed',
+            folding: true,
+            dragAndDrop: true,
+            links: false,
+            minimap: { enabled: false },
+            showFoldingControls: 'always',
+            smoothScrolling: true,
+            stopRenderingLineAfter: 6500,
+            cursorBlinking: 'smooth',
+            foldingHighlight: false,
+            fontLigatures: true,
+            formatOnPaste: true,
+            showDeprecated: true,
+            suggest: { snippetsPreventQuickSuggestions: false },
+            padding: { top: 16 },
+            fontFamily: fontStack(state.settings.editorFont, CODE_FALLBACK),
+            fontSize: state.settings.editorFontSize,
+            fontWeight: '400'
+        });
+
+        applyTheme(state.theme);
+        loadTabs();
+        setupAutosave();
+
+        EnableAutoComplete = function () {
+            editor.updateOptions({ suggestOnTriggerCharacters: true, acceptSuggestionOnEnter: 'smart', wordBasedSuggestions: true });
+        };
+        DisableAutoComplete = function () {
+            editor.updateOptions({ suggestOnTriggerCharacters: false, acceptSuggestionOnEnter: 'off', wordBasedSuggestions: false });
+        };
+        ShowMinimap = function () { editor.updateOptions({ minimap: { enabled: true } }); };
+        HideMinimap = function () { editor.updateOptions({ minimap: { enabled: false } }); };
+
+        function handleover() { document.body.style.filter = 'blur(0px)'; }
+        function handleleave() { document.body.style.filter = 'blur(5px)'; }
+        enableAntiSkid = function () {
+            document.body.style.filter = 'blur(5px)';
+            document.body.addEventListener('mouseover', handleover);
+            document.body.addEventListener('mouseleave', handleleave);
+        };
+        disableAntiSkid = function () {
+            document.body.style.filter = 'blur(0px)';
+            document.body.removeEventListener('mouseover', handleover, false);
+            document.body.removeEventListener('mouseleave', handleleave, false);
+        };
+
+        // DISABLED error checking (no red markers)
+        editor.onDidChangeModelContent(function () {
+            monaco.editor.setModelMarkers(editor.getModel(), 'luaparse', []);
+        });
+
+        SetText = function (x) { editor.setValue(x); };
+        GetText = function () { return editor.getValue(); }; // was declared but never assigned in the old file; Refresh() needs it
+        Refresh = function () {
+            var text = GetText();
+            SetText('');
+            editor.trigger('keyboard', 'type', { text: text });
+        };
+
+        AddIntellisense = function (l, k, d, i) {
+            Proposals.push({ label: l, kind: monaco.languages.CompletionItemKind[k], detail: d, insertText: i });
+        };
+
+        async function load() {
+            try {
+                var docs = await (await fetch('https://raw.githubusercontent.com/Insalad/monacoshit/refs/heads/main/blah')).json();
+                for (var prop in docs) {
+                    for (var item in docs[prop]) {
+                        const document = docs[prop][item];
+                        AddIntellisense(document.label, document.type, document.description, document.insert);
+                    }
+                }
+            } catch (e) {
+                consoleLog('warn', 'Remote autocomplete list unavailable (offline?). Built-in suggestions only.');
+            }
+
+            for (const Key of ["_G", "_VERSION", "Enum", "game", "plugin", "shared", "script", "workspace", "DebuggerManager", "elapsedTime", "LoadLibrary", "PluginManager", "settings", "tick", "time", "typeof", "UserSettings"])
+                AddIntellisense(Key, "Keyword", Key, Key);
+
+            for (const Key of ["and", "break", "do", "else", "elseif", "end", "false", "for", "function", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while"])
+                AddIntellisense(Key, "Variable", Key, Key);
+
+            for (const Key of ["math.abs", "math.acos", "math.asin", "math.atan", "math.atan2", "math.ceil", "math.cos", "math.cosh", "math.deg", "math.exp", "math.floor", "math.fmod", "math.frexp", "math.huge", "math.ldexp", "math.log", "math.max", "math.min", "math.modf", "math.pi", "math.pow", "math.rad", "math.random", "math.randomseed", "math.sin", "math.sinh", "math.sqrt", "math.tan", "math.tanh", "table.concat", "table.foreach", "table.foreachi", "table.sort", "table.insert", "table.remove", "Color3.new", "Instance.new", "BrickColor.new", "Vector3.new", "Vector2.new", "debug.gethook", "debug.getinfo", "debug.getlocal", "debug.getmetatable", "debug.getregistry", "debug.getupvalue", "debug.getuservalue", "debug.sethook", "debug.setlocal", "debug.setmetatable", "debug.setupvalue", "debug.setuservalue", "debug.traceback", "debug.upvalueid", "debug.upvaluejoin", "string.byte", "string.char", "string.dump", "string.find", "string.format", "string.gmatch", "string.gsub", "string.len", "string.lower", "string.match", "string.rep", "string.reverse", "string.sub", "string.upper", "coroutine.create", "coroutine.resume", "coroutine.running", "coroutine.status", "coroutine.wrap", "coroutine.yield"])
+                AddIntellisense(Key, "Method", Key, Key);
+
+            for (const Key of ["Drawing", "debug", "Instance", "Color3", "Vector3", "Vector2", "BrickColor", "math", "table", "string", "coroutine", "Humanoid", "ClickDetector", "LocalScript", "Model", "ModuleScript", "Mouse", "Part", "Player", "Script", "Tool", "RunService", "UserInputService", "Workspace"])
+                AddIntellisense(Key, "Class", Key, Key);
+
+            for (const Key of ["print", "warn", "wait", "info", "printidentity", "assert", "collectgarbage", "error", "getfenv", "getmetatable", "setmetatable", "ipairs", "loadfile", "loadstring", "newproxy", "next", "pairs", "pcall", "spawn", "rawequal", "rawget", "rawset", "select", "tonumber", "tostring", "type", "unpack", "xpcall", "delay", "stats", ":Remove()", ":BreakJoints()", ":GetChildren()", ":FindFirstChild()", ":FireServer()", ":InvokeServer()", ":ClearAllChildren()", ":Clone()", ":Destroy()", ":FindFirstAncestor()", ":FindFirstAncestorOfClass()", ":FindFirstAncestorWhichIsA()", ":FindFirstChildOfClass()", ":FindFirstChildWhichIsA()", ":GetDebugId()", ":GetDescendants()", ":GetFullName()", ":IsA()", ":GetPropertyChangedSignal()", ":IsAncestorOf()", ":IsDescendantOf()", ":WaitForChild()", ":Connect()", ":AncestryChanged()", ":Changed()", ":ChildAdded()", ":ChildRemoved()", ":DescendantAdded()", ":DescendantRemoving()", ":GetService()", ":GetObjects()", ":HttpGet()", ":Wait()"])
+                AddIntellisense(Key, "Function", Key, Key.includes(":") ? Key.substring(1, Key.length) : Key);
+
+            for (const Key of ["Visible", "Color", "Transparency", "Thickness", "From", "To", "Text", "Size", "Center", "Outline", "OutlineColor", "Position", "TextBounds", "Font", "Data", "Rounding", "NumSides", "Radius", "Filled", "PointA", "PointB", "PointC", "PointD"])
+                AddIntellisense(Key, "Property", "Property for Drawing Library", Key);
+        }
+        load();
+
+        post({ type: 'ready', bridge: BRIDGE_VERSION });
+    });
+
+    // ---------- context menus (unchanged behavior) ----------
+    window.addEventListener("load", () => {
+        if (window.editor) {
+            editor.getDomNode().addEventListener("contextmenu", e => {
+                e.preventDefault();
+                showContextMenu(e.clientX, e.clientY, [
+                    {
+                        label: "Clear All Text",
+                        action: () => {
+                            editor.setValue("");
+                            if (window.currentTab) {
+                                const t = tabs.find(x => x.id === currentTab);
+                                if (t) { t.content = ""; saveTabs(); }
+                            }
+                        }
+                    }
+                ]);
+            });
+        }
+
+        $("tabs-container").addEventListener("contextmenu", e => {
+            const tabEl = e.target.closest(".tab");
+            if (!tabEl) return;
+
+            e.preventDefault();
+            const tabId = tabEl.getAttribute("data-tab-id");
+            const tab = tabs.find(t => t.id === tabId);
+            if (!tab) return;
+
+            showContextMenu(e.clientX, e.clientY, [
+                { label: "Rename Tab", action: () => makeEditable(tabEl.querySelector(".tab-title"), tab) },
+                { label: "Delete Tab", action: () => { if (tabs.length > 1) removeTab(tab.id); } }
+            ]);
+        });
+    });
+</script>
+</body>
+</html>
