@@ -22,6 +22,7 @@
 <head>
 <meta charset="utf-8" />
 <title>OblivionX editor</title>
+<link rel="icon" href="data:," />
 <style>
 /* Poppins resolves if installed, or if a Poppins.ttf sits next to this file; otherwise the stack falls back to Segoe UI */
 @font-face { font-family: 'Poppins'; src: local('Poppins'), local('Poppins Regular'), url('Poppins.ttf'); }
@@ -318,6 +319,26 @@ button, input, select { font: inherit; color: inherit; }
 
 <script src="vs/loader.js"></script>
 <script>
+    // loaderReady resolves once Monaco's AMD loader exists. If the first load of vs/loader.js failed (for example
+    // net::ERR_CACHE_READ_FAILURE from a damaged cache entry), it is retried once under a different URL, which does not
+    // use the damaged entry. The main script starts Monaco only after this resolves.
+    window.loaderReady = new Promise(function (resolve, reject) {
+        if (typeof require !== 'undefined') { resolve(); return; }
+        var retry = document.createElement('script');
+        retry.src = 'vs/loader.js?retry=' + Date.now();
+        retry.onload = function () { typeof require !== 'undefined' ? resolve() : reject(new Error('vs/loader.js loaded but did not define require')); };
+        retry.onerror = function () { reject(new Error('vs/loader.js failed to load')); };
+        document.head.appendChild(retry);
+    });
+    window.loaderReady.catch(function () {
+        try { window.chrome.webview.postMessage({ type: 'loaderFailed' }); } catch (e) { }
+        var note = document.createElement('div');
+        note.textContent = 'The editor files could not be loaded (vs/loader.js). Check your connection and restart the app.';
+        note.style.cssText = 'position:fixed;left:0;right:0;top:0;padding:10px 14px;background:#5a1d1d;color:#fff;font:12px Segoe UI,sans-serif;z-index:99999';
+        document.body.appendChild(note);
+    });
+</script>
+<script>
     // ---------- helpers ----------
     const $ = id => document.getElementById(id);
     const post = msg => { try { if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(msg); } catch (e) { } };
@@ -351,8 +372,6 @@ button, input, select { font: inherit; color: inherit; }
     }
 
     // ---------- editor state ----------
-    require.config({ paths: { 'vs': 'vs' } });
-
     let editor;
     let Proposals = [];
     let currentTab = null;
@@ -1196,6 +1215,9 @@ button, input, select { font: inherit; color: inherit; }
     var AddIntellisense;
     var Refresh;
 
+    // Monaco starts once the loader exists (loaderReady, defined next to the loader tag); on failure the notice there explains it
+    loaderReady.then(function () {
+    require.config({ paths: { 'vs': 'vs' } });
     require(['vs/editor/editor.main'], function () {
         monaco.languages.registerCompletionItemProvider('lua', {
             provideCompletionItems: function () { return Proposals; },
@@ -1343,6 +1365,7 @@ button, input, select { font: inherit; color: inherit; }
             ]);
         });
     });
+    }, function () { /* loader failed: handled by the notice above */ });
 </script>
 </body>
 </html>
