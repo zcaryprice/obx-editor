@@ -39,7 +39,7 @@
     --code-size: 14px;
 
     /* derived tokens: follow the host theme automatically */
-    --topbar-h: 52px; --exec-h: 52px;
+    --topbar-h: 52px; --exec-h: 52px; --sidebar-w: 184px;
     --surface: color-mix(in srgb, var(--bar) 80%, var(--window));
     --surface-strong: color-mix(in srgb, var(--bar) 94%, var(--window));
     --surface-soft: color-mix(in srgb, var(--bar) 60%, var(--window));
@@ -64,7 +64,29 @@ button, input, select { font: inherit; color: inherit; }
 button { -webkit-tap-highlight-color: transparent; }
 ::selection { background: color-mix(in srgb, var(--accent) 38%, transparent); color: var(--text); }
 
-.app { position: relative; display: flex; flex-direction: column; height: 100%; }
+.app { position: relative; display: flex; flex-direction: row; height: 100%; }
+.main { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; }
+
+/* ---------- sidebar navigation ---------- */
+.sidebar {
+    position: relative; z-index: 25; flex: none; width: var(--sidebar-w); height: 100%;
+    display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 14px 12px 12px;
+    background: color-mix(in srgb, var(--bar) 86%, transparent);
+    border-right: 1px solid var(--line);
+    backdrop-filter: blur(18px) saturate(130%);
+    user-select: none;
+}
+.sidebar .brand { flex: none; height: 34px; padding: 0 4px; border-right: 0; gap: 10px; }
+.sidebar .brand-mark { width: 30px; height: 30px; border-radius: 10px; }
+.sidebar .brand-copy strong { font-size: 13px; }
+.sidebar .brand-copy small { margin-top: 4px; }
+.side-label { margin: 8px 8px 2px; color: var(--text-dim); font-size: 8.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+.side-nav { display: flex; flex-direction: column; gap: 4px; }
+.nav-btn { width: 100%; justify-content: flex-start; height: 38px; padding: 0 11px; gap: 9px; border-radius: 10px; }
+.nav-btn svg { width: 16px; height: 16px; flex: none; }
+.nav-btn span { flex: 1; text-align: left; }
+.side-foot { margin-top: auto; display: flex; padding: 0 2px; }
+.side-foot .lang-pill { margin-right: 0; }
 
 /* ---------- top bar and tabs ---------- */
 .tabs {
@@ -475,18 +497,18 @@ select.ctl option { background: var(--bar); color: var(--text); }
 .context-menu-item:hover { background: var(--hover); color: var(--text); }
 
 /* ---------- responsive ---------- */
-@media (max-width: 900px) {
-    .brand-copy small { display: none; }
-    .brand-copy { justify-content: center; }
+@media (max-width: 920px) {
+    .sidebar { width: 60px; padding: 14px 8px 12px; }
+    .sidebar .brand { justify-content: center; padding: 0; }
+    .sidebar .brand-copy, .side-label, .side-foot .lang-pill { display: none; }
+    .side-foot { justify-content: center; padding: 0; }
+    .nav-btn { justify-content: center; padding: 0; }
+    .nav-btn span { display: none; }
     .hub-hero { width: 280px; }
 }
 @media (max-width: 760px) {
-    .brand-copy, .lang-pill { display: none; }
-    .brand { padding-right: 10px; }
     .tabs { gap: 10px; padding: 0 10px; }
     .tools { gap: 2px; }
-    .tools .tool-btn { width: 34px; padding: 0; }
-    .tools .tool-btn span { display: none; }
     .settings { padding: 12px 12px 26px; }
     .settings-inner { padding: 20px 18px 22px; border-radius: 15px; }
     .row { align-items: flex-start; flex-direction: column; gap: 9px; }
@@ -503,7 +525,6 @@ select.ctl option { background: var(--bar); color: var(--text); }
     .hub-list { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
 }
 @media (max-width: 520px) {
-    .brand { display: none; }
     .exec-bar { padding: 0 10px; gap: 8px; }
     .exec-bar .host-status { width: 26px; padding: 0; justify-content: center; gap: 0; }
     .exec-bar .host-status span { display: none; }
@@ -520,17 +541,16 @@ select.ctl option { background: var(--bar); color: var(--text); }
 
 <body>
 <div class="app">
-    <div class="tabs" id="topbar">
+    <aside id="sidebar" class="sidebar" aria-label="Sidebar">
         <div class="brand" aria-label="OblivionX">
             <span class="brand-mark" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5-5 5"/><path d="M12.5 17H19"/></svg>
             </span>
             <span class="brand-copy"><strong>OblivionX</strong><small>Lua workspace</small></span>
         </div>
-        <div id="tabs-container" class="tabs-list"></div>
-        <div class="tools">
-            <span class="lang-pill" aria-hidden="true"><i></i>Lua</span>
-            <button id="btn-hub" class="tool-btn" title="Script hub">
+        <span class="side-label">Workspace</span>
+        <nav class="side-nav" aria-label="Navigation">
+            <button id="btn-hub" class="tool-btn nav-btn" title="Script hub">
                 <svg class="lucide lucide-layout-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect width="7" height="7" x="3" y="3" rx="1" />
                     <rect width="7" height="7" x="14" y="3" rx="1" />
@@ -539,22 +559,30 @@ select.ctl option { background: var(--bar); color: var(--text); }
                 </svg>
                 <span>Hub</span>
             </button>
-            <button id="btn-settings" class="tool-btn" title="Settings">
+            <button id="btn-settings" class="tool-btn nav-btn" title="Settings">
                 <svg class="lucide lucide-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" />
                     <circle cx="12" cy="12" r="3" />
                 </svg>
                 <span>Settings</span>
             </button>
-            <div id="win-controls" class="win-controls" hidden>
-                <button id="win-min" class="win-btn" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-                <button id="win-max" class="win-btn" title="Maximize or restore" aria-label="Maximize or restore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
-                <button id="win-close" class="win-btn close" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </nav>
+        <div class="side-foot"><span class="lang-pill" aria-hidden="true"><i></i>Lua</span></div>
+    </aside>
+
+    <div class="main">
+        <div class="tabs" id="topbar">
+            <div id="tabs-container" class="tabs-list"></div>
+            <div class="tools">
+                <div id="win-controls" class="win-controls" hidden>
+                    <button id="win-min" class="win-btn" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+                    <button id="win-max" class="win-btn" title="Maximize or restore" aria-label="Maximize or restore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+                    <button id="win-close" class="win-btn close" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                </div>
             </div>
         </div>
-    </div>
 
-    <div class="workspace" id="workspace">
+        <div class="workspace" id="workspace">
         <div id="container"></div>
         <div id="console" class="console hidden">
             <div id="console-grip" class="console-grip"></div>
@@ -699,6 +727,7 @@ select.ctl option { background: var(--bar); color: var(--text); }
             </div>
         </div>
     </div>
+    </div>
 </div>
 <canvas id="fx" aria-hidden="true" hidden></canvas>
 <datalist id="fonts-list"></datalist>
@@ -786,15 +815,17 @@ select.ctl option { background: var(--bar); color: var(--text); }
         $('win-max').onclick = () => post({ type: 'window', action: 'maximize' });
         $('win-close').onclick = () => post({ type: 'window', action: 'close' });
 
-        const bar = $('topbar');
+        const dragAreas = [$('topbar'), $('sidebar')];
         const interactive = 'button, .tab, input, select, a, .host-status';
-        bar.addEventListener('mousedown', e => {
-            if (e.button !== 0 || e.target.closest(interactive)) return;
-            post({ type: 'drag' });
-        });
-        bar.addEventListener('dblclick', e => {
-            if (e.target.closest(interactive)) return;
-            post({ type: 'window', action: 'maximize' });
+        dragAreas.forEach(el => {
+            el.addEventListener('mousedown', e => {
+                if (e.button !== 0 || e.target.closest(interactive)) return;
+                post({ type: 'drag' });
+            });
+            el.addEventListener('dblclick', e => {
+                if (e.target.closest(interactive)) return;
+                post({ type: 'window', action: 'maximize' });
+            });
         });
         hostSetAttached(false);
     })();
