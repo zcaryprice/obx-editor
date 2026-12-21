@@ -1,4 +1,23 @@
 <!DOCTYPE html>
+<!--
+  Icons (layout-grid, settings) are from Lucide, https://lucide.dev, lucide-static 1.94.0
+
+  ISC License
+
+  Copyright (c) 2026 Lucide Icons and Contributors
+
+  Permission to use, copy, modify, and/or distribute this software for any
+  purpose with or without fee is hereby granted, provided that the above
+  copyright notice and this permission notice appear in all copies.
+
+  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8" />
@@ -63,7 +82,6 @@ button { -webkit-tap-highlight-color: transparent; }
     box-shadow: 0 6px 18px var(--accent-soft), inset 0 1px 0 rgba(255, 255, 255, .3);
 }
 .brand-mark svg { width: 16px; height: 16px; }
-.brand-mark img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: inherit; }
 .brand-copy { display: flex; flex-direction: column; line-height: 1; }
 .brand-copy strong { font-size: 12.5px; font-weight: 600; letter-spacing: .015em; color: var(--text); }
 .brand-copy small { margin-top: 4px; font-size: 9px; letter-spacing: .09em; text-transform: uppercase; color: var(--text-dim); }
@@ -114,6 +132,19 @@ button { -webkit-tap-highlight-color: transparent; }
     color: var(--text-dim); font-size: 9.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; user-select: none;
 }
 .lang-pill i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+body.host .lang-pill { display: none; }
+
+/* host-only controls: attach state, Attach/Run actions, window buttons */
+.host-actions { display: flex; align-items: center; gap: 4px; margin-right: 4px; }
+.host-status {
+    display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; white-space: nowrap;
+    border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--bar) 55%, transparent);
+    color: var(--text-dim); font-size: 9.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; user-select: none;
+}
+.host-status i { width: 6px; height: 6px; border-radius: 50%; background: var(--text-dim); opacity: .55; transition: background-color .18s ease, opacity .18s ease, box-shadow .18s ease; }
+.host-status.on { color: var(--text); }
+.host-status.on i { background: var(--ok); opacity: 1; box-shadow: 0 0 8px color-mix(in srgb, var(--ok) 60%, transparent); }
+
 .tool-btn {
     display: flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 11px;
     background: transparent; border: 1px solid transparent; border-radius: 9px;
@@ -125,8 +156,32 @@ button { -webkit-tap-highlight-color: transparent; }
     color: var(--text); border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
     background: var(--accent-softer); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
 }
+.tool-btn.primary {
+    color: var(--window); border-color: transparent; font-weight: 600;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 92%, #fff), color-mix(in srgb, var(--accent) 86%, var(--window)));
+    box-shadow: 0 5px 16px var(--accent-soft), inset 0 1px 0 rgba(255, 255, 255, .24);
+}
+.tool-btn.primary:hover {
+    color: var(--window); border-color: transparent;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 90%, #fff), var(--accent));
+    box-shadow: 0 8px 22px var(--accent-soft), inset 0 1px 0 rgba(255, 255, 255, .3);
+    filter: brightness(1.06);
+}
+.tool-btn.primary:active { transform: translateY(1px); }
+.tool-btn:disabled { opacity: .42; cursor: default; pointer-events: none; }
 .tool-btn:focus-visible, .hub-btn:focus-visible, .settings-head button:focus-visible, .tool-btn:focus-visible, .tab:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; }
 .tool-btn svg { width: 15px; height: 15px; }
+.win-controls { display: flex; align-items: center; gap: 2px; height: 28px; margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--line); }
+.win-btn {
+    display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
+    background: transparent; border: 0; border-radius: 8px; color: var(--text-dim); cursor: pointer;
+    transition: background-color .15s ease, color .15s ease;
+}
+.win-btn:hover { background: var(--hover); color: var(--text); }
+.win-btn:active { background: var(--pressed); }
+.win-btn.close:hover { background: #c42b1c; color: #fff; }
+.win-btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 2px; }
+.win-btn svg { width: 14px; height: 14px; display: block; }
 
 /* ---------- editor + console ---------- */
 .workspace {
@@ -409,10 +464,16 @@ select.ctl option { background: var(--bar); color: var(--text); }
 .context-menu-item:hover { background: var(--hover); color: var(--text); }
 
 /* ---------- responsive ---------- */
+@media (max-width: 980px) {
+    body.host .host-status span { display: none; }
+    body.host .host-status { width: 26px; padding: 0; justify-content: center; gap: 0; }
+}
 @media (max-width: 900px) {
     .brand-copy small { display: none; }
     .brand-copy { justify-content: center; }
     .hub-hero { width: 280px; }
+    body.host .tools .tool-btn { width: 34px; padding: 0; }
+    body.host .tools .tool-btn span { display: none; }
 }
 @media (max-width: 760px) {
     .brand-copy, .lang-pill { display: none; }
@@ -450,15 +511,26 @@ select.ctl option { background: var(--bar); color: var(--text); }
 
 <body>
 <div class="app">
-    <div class="tabs">
+    <div class="tabs" id="topbar">
         <div class="brand" aria-label="OblivionX">
             <span class="brand-mark" aria-hidden="true">
-                <img src="./Vel_meteor-HQ.png">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5-5 5"/><path d="M12.5 17H19"/></svg>
             </span>
             <span class="brand-copy"><strong>OblivionX</strong><small>Lua workspace</small></span>
         </div>
         <div id="tabs-container" class="tabs-list"></div>
         <div class="tools">
+            <div id="host-actions" class="host-actions" hidden>
+                <span id="host-status" class="host-status" title="Not attached to Roblox"><i></i><span id="host-status-text">Not attached</span></span>
+                <button id="btn-attach" class="tool-btn" title="Attach to Roblox">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                    <span>Attach</span>
+                </button>
+                <button id="btn-execute" class="tool-btn primary" title="Run the current script" disabled>
+                    <svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M7 4.5 19 12 7 19.5 7 4.5z"/></svg>
+                    <span>Run</span>
+                </button>
+            </div>
             <span class="lang-pill" aria-hidden="true"><i></i>Lua</span>
             <button id="btn-console" class="tool-btn" title="Toggle console">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
@@ -480,6 +552,11 @@ select.ctl option { background: var(--bar); color: var(--text); }
                 </svg>
                 <span>Settings</span>
             </button>
+            <div id="win-controls" class="win-controls" hidden>
+                <button id="win-min" class="win-btn" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+                <button id="win-max" class="win-btn" title="Maximize or restore" aria-label="Maximize or restore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+                <button id="win-close" class="win-btn close" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            </div>
         </div>
     </div>
 
@@ -637,6 +714,7 @@ select.ctl option { background: var(--bar); color: var(--text); }
     // ---------- helpers ----------
     const $ = id => document.getElementById(id);
     const post = msg => { try { if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(msg); } catch (e) { } };
+    const HAS_HOST = !!(window.chrome && window.chrome.webview);
     const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
     const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
     const quoteFont = n => '"' + String(n).replace(/["\\]/g, '') + '"';
@@ -666,12 +744,53 @@ select.ctl option { background: var(--bar); color: var(--text); }
         document.addEventListener("click", () => menu.remove(), { once: true });
     }
 
+    // ---------- host shell (WPF WebView2) ----------
+    // The same page also runs in a normal browser. Host controls only appear when the WPF bridge exists.
+    let hostAttached = false;
+
+    function hostSetAttached(attached) {
+        hostAttached = !!attached;
+        const status = $('host-status');
+        if (!status) return;
+        status.classList.toggle('on', hostAttached);
+        status.title = hostAttached ? 'Attached to Roblox' : 'Not attached to Roblox';
+        $('host-status-text').textContent = hostAttached ? 'Attached' : 'Not attached';
+        $('btn-execute').disabled = !hostAttached;
+    }
+
+    // called by the C# host after an attach attempt or a state refresh
+    function hostAttachState(attached) { hostSetAttached(attached); }
+
+    (function initHost() {
+        if (!HAS_HOST) return;
+        document.body.classList.add('host');
+        $('host-actions').hidden = false;
+        $('win-controls').hidden = false;
+        $('btn-attach').onclick = () => post({ type: 'attach' });
+        $('btn-execute').onclick = () => post({ type: 'execute' });
+        $('win-min').onclick = () => post({ type: 'window', action: 'minimize' });
+        $('win-max').onclick = () => post({ type: 'window', action: 'maximize' });
+        $('win-close').onclick = () => post({ type: 'window', action: 'close' });
+
+        const bar = $('topbar');
+        const interactive = 'button, .tab, input, select, a, .host-status';
+        bar.addEventListener('mousedown', e => {
+            if (e.button !== 0 || e.target.closest(interactive)) return;
+            post({ type: 'drag' });
+        });
+        bar.addEventListener('dblclick', e => {
+            if (e.target.closest(interactive)) return;
+            post({ type: 'window', action: 'maximize' });
+        });
+        hostSetAttached(false);
+    })();
+
     // ---------- editor state ----------
     let editor;
     let Proposals = [];
     let currentTab = null;
     let tabs = [];
-    const BRIDGE_VERSION = 1;    // must match BridgeVersion in MainWindow.xaml.cs; bump both when a bridge message changes
+    const BRIDGE_VERSION = 2;    // must match BridgeVersion in MainWindow.xaml.cs; bump both when a bridge message changes
     const panels = {};           // panel tabs (Settings, Hub): id -> { title, view, button, tab, onOpen }
     let activePanel = null;      // id of the panel whose view is showing, or null while a script tab is
     let hubViewer = null;        // read-only Monaco editor behind the hub's View Raw panel (created on first use)
@@ -1703,6 +1822,7 @@ select.ctl option { background: var(--bar); color: var(--text); }
         applyTheme(state.theme);
         applyFonts(state.settings);
         syncPanel(state.settings);
+        if (typeof st.attached === 'boolean') hostSetAttached(st.attached);
     }
 
     // ---------- original globals (kept for external callers) ----------
