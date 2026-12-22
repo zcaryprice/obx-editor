@@ -216,7 +216,7 @@
 
   body{
     background:
-      radial-gradient(1200px 700px at 18% -10%, rgba(139,124,246,0.09), transparent 60%),
+      radial-gradient(1200px 700px at 18% -10%, var(--accent-dim), transparent 60%),
       var(--desk);
     color:var(--text);
     font-family:var(--ui-font);
@@ -625,6 +625,23 @@
     position:relative;
     flex-shrink:0;
     transition:background .15s ease, color .15s ease;
+  }
+  .tab.tab-enter{
+    animation:tabIn .26s cubic-bezier(.2,.8,.2,1) both;
+  }
+  .tab.tab-enter .tab-icon{
+    animation:tabIconIn .32s .08s cubic-bezier(.3,1.6,.5,1) both;
+  }
+  @keyframes tabIn{
+    from{ opacity:0; transform:translateY(100%); }
+    to{ opacity:1; transform:none; }
+  }
+  @keyframes tabIconIn{
+    from{ transform:scale(.3); }
+    to{ transform:none; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .tab.tab-enter, .tab.tab-enter .tab-icon{ animation:none; }
   }
   .tab:hover{
     color:var(--text);
@@ -2300,50 +2317,6 @@
       <div class="settings-pane" data-pane="appearance" hidden>
         <div class="settings-card">
           <div class="settings-card-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2"/><path d="M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715"/><path d="M16 12a4 4 0 0 0-4-4"/><path d="m19 5-1.256 1.256"/><path d="M20 12h2"/></svg>
-          </div>
-          <div class="settings-card-text">
-            <div class="settings-card-title">Theme</div>
-            <div class="settings-card-desc">Overall colour scheme applied to the entire application.</div>
-          </div>
-          <div class="settings-card-control">
-            <div class="dropdown" id="themeDropdown">
-              <button class="settings-select-trigger dropdown-trigger" id="themeTrigger" aria-expanded="false">
-                <span class="settings-select-value" id="themeValue">Oblivion Dark</span>
-                <svg class="dropdown-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-              </button>
-              <div class="dropdown-panel dropdown-panel-sm" id="themePanel">
-                <div class="dropdown-row dropdown-row-option" data-value="dark" aria-selected="true">
-                  <div class="dropdown-row-title">Oblivion Dark</div>
-                  <svg class="dropdown-row-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-                </div>
-                <div class="dropdown-row dropdown-row-option" data-value="midnight" aria-selected="false">
-                  <div class="dropdown-row-title">Midnight</div>
-                  <svg class="dropdown-row-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-                </div>
-                <div class="dropdown-row dropdown-row-option" data-value="slate" aria-selected="false">
-                  <div class="dropdown-row-title">Slate</div>
-                  <svg class="dropdown-row-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-                </div>
-                <div class="dropdown-row dropdown-row-option" data-value="crimson" aria-selected="false">
-                  <div class="dropdown-row-title">Crimson</div>
-                  <svg class="dropdown-row-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-                </div>
-                <div class="dropdown-row dropdown-row-option" data-value="emerald" aria-selected="false">
-                  <div class="dropdown-row-title">Emerald</div>
-                  <svg class="dropdown-row-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-                </div>
-                <div class="dropdown-row dropdown-row-option" data-value="mono" aria-selected="false">
-                  <div class="dropdown-row-title">Mono</div>
-                  <svg class="dropdown-row-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="settings-card">
-          <div class="settings-card-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16"/><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"/><path d="M9 20h6"/></svg>
           </div>
           <div class="settings-card-text">
@@ -2383,16 +2356,17 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2Z"/></svg>
           </div>
           <div class="settings-card-text">
-            <div class="settings-card-title">Accent Color</div>
-            <div class="settings-card-desc">Highlight color for active states, glows, and primary actions.</div>
+            <div class="settings-card-title">Theme</div>
+            <div class="settings-card-desc">Colors the whole app. Custom builds a theme from any color.</div>
           </div>
           <div class="settings-card-control">
             <div class="accent-picker" id="accentPicker">
-              <button class="accent-swatch active" data-value="#8b7cf6" style="--sw:#8b7cf6" data-float-tip="Oblivion"></button>
-              <button class="accent-swatch" data-value="#4f9cff" style="--sw:#4f9cff" data-float-tip="Midnight"></button>
-              <button class="accent-swatch" data-value="#ef5d6c" style="--sw:#ef5d6c" data-float-tip="Crimson"></button>
-              <button class="accent-swatch" data-value="#3ecf8e" style="--sw:#3ecf8e" data-float-tip="Emerald"></button>
-              <button class="accent-swatch" data-value="#bdbdbd" style="--sw:#bdbdbd" data-float-tip="Mono"></button>
+              <button class="accent-swatch active" data-value="dark" style="--sw:#8b7cf6" data-float-tip="Oblivion"></button>
+              <button class="accent-swatch" data-value="midnight" style="--sw:#4f9cff" data-float-tip="Midnight"></button>
+              <button class="accent-swatch" data-value="slate" style="--sw:#8fa3bf" data-float-tip="Slate"></button>
+              <button class="accent-swatch" data-value="crimson" style="--sw:#ef5d6c" data-float-tip="Crimson"></button>
+              <button class="accent-swatch" data-value="emerald" style="--sw:#3ecf8e" data-float-tip="Emerald"></button>
+              <button class="accent-swatch" data-value="mono" style="--sw:#bdbdbd" data-float-tip="Mono"></button>
               <button class="accent-swatch accent-swatch-custom" id="accentCustomBtn" data-float-tip="Custom"></button>
             </div>
           </div>
@@ -2871,6 +2845,7 @@
   let tabs = DEFAULT_TABS;
   let activeId = 'c';
   let editor = null;
+  let syncEditorTheme = () => {};
   const models = new Map();
 
   function genId(){
@@ -2991,6 +2966,20 @@
     if (el) el.classList.toggle('dirty', isTabDirty(t));
   }
 
+  let renderedTabIds = null;
+
+  function animateNewTab(el){
+    el.classList.add('tab-enter');
+    el.addEventListener('animationend', (e) => {
+      if (e.target === el) el.classList.remove('tab-enter');
+    });
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    tabAdd.animate(
+      [{ transform: 'translateX(' + -el.offsetWidth + 'px)' }, { transform: 'none' }],
+      { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    tabScroll.scrollTo({ left: tabScroll.scrollWidth, behavior: 'smooth' });
+  }
+
   function renderTabs(){
     hideFloatTip();
     tabScroll.querySelectorAll('.tab').forEach(el => el.remove());
@@ -3022,7 +3011,9 @@
         startRename(t.id);
       });
       tabScroll.insertBefore(el, tabAdd);
+      if (renderedTabIds && !renderedTabIds.has(t.id)) animateNewTab(el);
     });
+    renderedTabIds = new Set(tabs.map(t => t.id));
   }
 
 
@@ -3607,18 +3598,6 @@
     document.addEventListener('click', close);
   }
 
-  const THEME_ACCENTS = { dark: '#8b7cf6', midnight: '#4f9cff', slate: '#bdbdbd', crimson: '#ef5d6c', emerald: '#3ecf8e', mono: '#bdbdbd' };
-  let accentReady = false;
-
-  initSettingsSelect({
-    dropdownId: 'themeDropdown', triggerId: 'themeTrigger', valueId: 'themeValue',
-    storageKey: 'executorUiTheme', defaultValue: 'dark',
-    onChange: (value) => {
-      document.documentElement.setAttribute('data-theme', value);
-      if (accentReady) applyThemeAccent(value);
-    }
-  });
-
   initSettingsSelect({
     dropdownId: 'fontDropdown', triggerId: 'fontTrigger', valueId: 'fontValue',
     storageKey: 'executorUiFont', defaultValue: 'chillax',
@@ -3900,29 +3879,48 @@
     root.setProperty('--accent-dim', 'rgba(' + r + ',' + g + ',' + b + ',0.12)');
     root.setProperty('--accent-glow', 'rgba(' + r + ',' + g + ',' + b + ',0.45)');
     root.setProperty('--accent-fg', relativeLuminance({ r, g, b }) > 0.45 ? '#111114' : '#f5f5f7');
-    let matchedPreset = false;
-    accentSwatches.forEach(s => {
-      const on = s.dataset.value.toLowerCase() === hex.toLowerCase();
-      if (on) matchedPreset = true;
-      s.classList.toggle('active', on);
-    });
-    
-    accentCustomBtn.classList.toggle('active', !matchedPreset);
   }
-  function applyThemeAccent(theme){
-    const hex = THEME_ACCENTS[theme] || THEME_ACCENTS.dark;
+  const THEMES = { dark: '#8b7cf6', midnight: '#4f9cff', slate: '#8fa3bf', crimson: '#ef5d6c', emerald: '#3ecf8e', mono: '#bdbdbd' };
+  // surface lightness for a custom theme: each value is the gray level that gets tinted by the chosen color
+  const CUSTOM_SURFACES = { '--desk': 6, '--win': 14, '--titlebar': 18, '--tabbar': 25, '--toolbar': 17,
+                            '--editor': 12, '--gutter': 15, '--console': 12, '--tab-active': 34 };
+  const CUSTOM_TINT = 0.08;
+  const isHexColor = (value) => /^#[0-9a-f]{6}$/i.test(value || '');
+
+  function setTheme(name, customHex){
+    const custom = name === 'custom' && isHexColor(customHex);
+    const key = custom ? 'custom' : (THEMES[name] ? name : 'dark');
+    const hex = custom ? customHex : THEMES[key];
+    const root = document.documentElement;
+    const rgb = hexToRgb(hex);
+    Object.entries(CUSTOM_SURFACES).forEach(([property, gray]) => {
+      if (!custom){ root.style.removeProperty(property); return; }
+      const mixed = [rgb.r, rgb.g, rgb.b].map(c =>
+        Math.round(gray * (1 - CUSTOM_TINT) + c * CUSTOM_TINT * (gray / 40 + 0.3)).toString(16).padStart(2, '0'));
+      root.style.setProperty(property, '#' + mixed.join(''));
+    });
+    root.setAttribute('data-theme', key);
     applyAccent(hex);
-    try{ localStorage.setItem('executorUiAccent', hex); } catch(e){}
+    accentSwatches.forEach(s => s.classList.toggle('active', s.dataset.value === key));
+    accentCustomBtn.classList.toggle('active', custom);
+    syncEditorTheme();
+    try{
+      localStorage.setItem('executorUiTheme', key);
+      localStorage.setItem('executorUiAccent', hex);
+    } catch(e){}
   }
-  let savedAccent = THEME_ACCENTS[document.documentElement.getAttribute('data-theme') || 'dark'] || '#8b7cf6';
-  try{ savedAccent = localStorage.getItem('executorUiAccent') || savedAccent; } catch(e){}
-  applyAccent(savedAccent);
-  accentReady = true;
+
+  let savedTheme = 'dark', savedAccent = '';
+  try{
+    savedTheme = localStorage.getItem('executorUiTheme') || savedTheme;
+    savedAccent = localStorage.getItem('executorUiAccent') || '';
+  } catch(e){}
+  // settings saved by the old two-control version: a hand-picked accent becomes a custom theme
+  const oldAccents = Object.values(THEMES).concat('#bdbdbd');
+  if (isHexColor(savedAccent) && !oldAccents.includes(savedAccent.toLowerCase())) savedTheme = 'custom';
+  setTheme(savedTheme, savedAccent);
   accentSwatches.forEach(sw => {
-    sw.addEventListener('click', () => {
-      applyAccent(sw.dataset.value);
-      try{ localStorage.setItem('executorUiAccent', sw.dataset.value); } catch(e){}
-    });
+    sw.addEventListener('click', () => setTheme(sw.dataset.value));
   });
 
   
@@ -3966,9 +3964,7 @@
     return hex;
   }
   function commitPickerColor(){
-    const hex = syncPicker();
-    applyAccent(hex);
-    try{ localStorage.setItem('executorUiAccent', hex); } catch(e){}
+    setTheme('custom', syncPicker());
   }
 
   
@@ -4327,7 +4323,7 @@
 
   
   require(['vs/editor/editor.main'], async function(){
-    monaco.editor.defineTheme('executorTheme', {
+    const editorThemeBase = {
       base: 'vs-dark',
       inherit: false,
       rules: [
@@ -4417,7 +4413,25 @@
         'dropdown.border': '#ffffff1f',
         'icon.foreground': '#8b8b93'
       }
-    });
+    };
+    syncEditorTheme = () => {
+      const style = getComputedStyle(document.documentElement);
+      const read = (name) => style.getPropertyValue(name).trim();
+      const colors = Object.assign({}, editorThemeBase.colors, {
+        'editor.background': read('--editor'),
+        'editorGutter.background': read('--gutter'),
+        'editorCursor.foreground': read('--accent'),
+        'editor.selectionBackground': read('--accent') + '40',
+        'menu.background': read('--titlebar'),
+        'editorWidget.background': read('--titlebar'),
+        'editorHoverWidget.background': read('--titlebar'),
+        'dropdown.background': read('--titlebar'),
+        'input.background': read('--editor')
+      });
+      monaco.editor.defineTheme('executorTheme', Object.assign({}, editorThemeBase, { colors }));
+      monaco.editor.setTheme('executorTheme');
+    };
+    syncEditorTheme();
 
     await sessionReady;
     renderTabs();
