@@ -140,71 +140,6 @@
   }
 
 
-  :root[data-theme="midnight"]{
-    --desk:#000000;
-    --win:#08080a;
-    --titlebar:#0e0e10;
-    --tabbar:#141416;
-    --toolbar:#0a0a0c;
-    --editor:#050506;
-    --gutter:#08080a;
-    --console:#050506;
-    --tab-active:#151517;
-  }
-  :root[data-theme="slate"]{
-    --desk:#0a0a0d;
-    --win:#131316;
-    --titlebar:#1c1c20;
-    --tabbar:#212126;
-    --toolbar:#191a1d;
-    --editor:#101012;
-    --gutter:#141417;
-    --console:#101012;
-    --tab-active:#232329;
-  }
-  :root[data-theme="crimson"]{
-    --desk:#0b0709;
-    --win:#160f12;
-    --titlebar:#110b0e;
-    --tabbar:#1e1317;
-    --toolbar:#130c0f;
-    --editor:#0f0a0c;
-    --gutter:#120c0f;
-    --console:#0f0a0c;
-    --tab-active:#2d1b21;
-    --text:#efd9dc;
-    --text-dim:#a98a90;
-    --text-faint:#6e545a;
-  }
-  :root[data-theme="emerald"]{
-    --desk:#080d0a;
-    --win:#0f1512;
-    --titlebar:#0b110e;
-    --tabbar:#16211b;
-    --toolbar:#0d1310;
-    --editor:#0b100d;
-    --gutter:#0d1310;
-    --console:#0b100d;
-    --tab-active:#1d2b23;
-    --text:#d5eadf;
-    --text-dim:#84a393;
-    --text-faint:#566b5f;
-  }
-  :root[data-theme="mono"]{
-    --desk:#0c0c0c;
-    --win:#131313;
-    --titlebar:#0e0e0e;
-    --tabbar:#1b1b1b;
-    --toolbar:#111111;
-    --editor:#0e0e0e;
-    --gutter:#101010;
-    --console:#0e0e0e;
-    --tab-active:#262626;
-    --text:#dcdcdc;
-    --text-dim:#8c8c8c;
-    --text-faint:#5e5e5e;
-  }
-
   *{
     margin:0;
     padding:0;
@@ -1784,6 +1719,44 @@
     align-items:center;
     gap:7px;
   }
+  #accentPicker{
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+    max-width:250px;
+  }
+  .season-picker{
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+    gap:4px;
+    max-width:250px;
+  }
+  .season-btn{
+    padding:5px 10px;
+    border-radius:8px;
+    border:1px solid var(--border);
+    background:transparent;
+    color:var(--text-dim);
+    font:inherit;
+    font-size:12px;
+    cursor:pointer;
+  }
+  .season-btn.active{
+    background:var(--accent-dim);
+    border-color:var(--accent);
+    color:var(--text);
+  }
+  /* screen blending only brightens dark surfaces, so particles read as sitting behind the text */
+  #seasonCanvas{
+    position:fixed;
+    inset:0;
+    width:100%;
+    height:100%;
+    pointer-events:none;
+    mix-blend-mode:screen;
+    z-index:40;
+  }
   .accent-swatch{
     position:relative;
     width:20px;
@@ -2361,13 +2334,39 @@
           </div>
           <div class="settings-card-control">
             <div class="accent-picker" id="accentPicker">
-              <button class="accent-swatch active" data-value="dark" style="--sw:#8b7cf6" data-float-tip="Oblivion"></button>
-              <button class="accent-swatch" data-value="midnight" style="--sw:#4f9cff" data-float-tip="Midnight"></button>
+              <button class="accent-swatch active" data-value="dark" style="--sw:#8b7cf6" data-float-tip="Purple"></button>
+              <button class="accent-swatch" data-value="indigo" style="--sw:#6677ff" data-float-tip="Indigo"></button>
+              <button class="accent-swatch" data-value="midnight" style="--sw:#3d8bff" data-float-tip="Blue"></button>
+              <button class="accent-swatch" data-value="cyan" style="--sw:#22c3ee" data-float-tip="Cyan"></button>
+              <button class="accent-swatch" data-value="teal" style="--sw:#1fc7ad" data-float-tip="Teal"></button>
+              <button class="accent-swatch" data-value="emerald" style="--sw:#3ecf6e" data-float-tip="Green"></button>
+              <button class="accent-swatch" data-value="gold" style="--sw:#e8c33c" data-float-tip="Gold"></button>
+              <button class="accent-swatch" data-value="orange" style="--sw:#ff8a34" data-float-tip="Orange"></button>
+              <button class="accent-swatch" data-value="crimson" style="--sw:#f0424f" data-float-tip="Red"></button>
+              <button class="accent-swatch" data-value="pink" style="--sw:#f567b0" data-float-tip="Pink"></button>
               <button class="accent-swatch" data-value="slate" style="--sw:#8fa3bf" data-float-tip="Slate"></button>
-              <button class="accent-swatch" data-value="crimson" style="--sw:#ef5d6c" data-float-tip="Crimson"></button>
-              <button class="accent-swatch" data-value="emerald" style="--sw:#3ecf8e" data-float-tip="Emerald"></button>
               <button class="accent-swatch" data-value="mono" style="--sw:#bdbdbd" data-float-tip="Mono"></button>
               <button class="accent-swatch accent-swatch-custom" id="accentCustomBtn" data-float-tip="Custom"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7"/></svg>
+          </div>
+          <div class="settings-card-text">
+            <div class="settings-card-title">Seasonal Particles</div>
+            <div class="settings-card-desc" id="seasonDesc">Follows the calendar, or pick a season yourself.</div>
+          </div>
+          <div class="settings-card-control">
+            <div class="season-picker" id="seasonPicker">
+              <button class="season-btn" data-season="auto">Auto</button>
+              <button class="season-btn" data-season="spring">Spring</button>
+              <button class="season-btn" data-season="summer">Summer</button>
+              <button class="season-btn" data-season="autumn">Fall</button>
+              <button class="season-btn" data-season="winter">Winter</button>
+              <button class="season-btn" data-season="off">Off</button>
             </div>
           </div>
         </div>
@@ -2846,6 +2845,11 @@
   let activeId = 'c';
   let editor = null;
   let syncEditorTheme = () => {};
+  function notifyHostTheme(){
+    if (!(window.chrome && window.chrome.webview)) return;
+    const color = document.documentElement.style.getPropertyValue('--win').trim();
+    window.chrome.webview.postMessage(JSON.stringify({ action: 'theme', color }));
+  }
   const models = new Map();
 
   function genId(){
@@ -3488,7 +3492,7 @@
     if (isDragSurface(e.target)) webviewPost('window-maximize');
   });
 
-  if (hasWebView2()) webviewPost('ready', { bridge: HOST_BRIDGE_VERSION });
+  if (hasWebView2()) { webviewPost('ready', { bridge: HOST_BRIDGE_VERSION }); notifyHostTheme(); }
 
   fileInput.addEventListener('change', (e) => {
     const file = e.target.files[0];
@@ -3880,30 +3884,55 @@
     root.setProperty('--accent-glow', 'rgba(' + r + ',' + g + ',' + b + ',0.45)');
     root.setProperty('--accent-fg', relativeLuminance({ r, g, b }) > 0.45 ? '#111114' : '#f5f5f7');
   }
-  const THEMES = { dark: '#8b7cf6', midnight: '#4f9cff', slate: '#8fa3bf', crimson: '#ef5d6c', emerald: '#3ecf8e', mono: '#bdbdbd' };
-  // surface lightness for a custom theme: each value is the gray level that gets tinted by the chosen color
-  const CUSTOM_SURFACES = { '--desk': 6, '--win': 14, '--titlebar': 18, '--tabbar': 25, '--toolbar': 17,
-                            '--editor': 12, '--gutter': 15, '--console': 12, '--tab-active': 34 };
-  const CUSTOM_TINT = 0.08;
+  const THEMES = {
+    dark: { accent: '#8b7cf6', sat: 42 },
+    indigo: { accent: '#6677ff', sat: 44 },
+    midnight: { accent: '#3d8bff', sat: 50 },
+    cyan: { accent: '#22c3ee', sat: 52 },
+    teal: { accent: '#1fc7ad', sat: 48 },
+    emerald: { accent: '#3ecf6e', sat: 40 },
+    gold: { accent: '#e8c33c', sat: 42 },
+    orange: { accent: '#ff8a34', sat: 48 },
+    crimson: { accent: '#f0424f', sat: 48 },
+    pink: { accent: '#f567b0', sat: 42 },
+    slate: { accent: '#8fa3bf', sat: 16 },
+    mono: { accent: '#bdbdbd', sat: 0 }
+  };
+  // [saturation multiplier, lightness %] per color variable; hue and base saturation come from the theme
+  const THEME_SHADES = {
+    '--desk': [1, 4], '--win': [1, 8], '--titlebar': [1, 11.5], '--tabbar': [1, 14.5], '--toolbar': [1, 9.5],
+    '--editor': [1, 6.5], '--gutter': [1, 8], '--console': [1, 6.5], '--tab-active': [1, 20],
+    '--text': [0.7, 92], '--text-dim': [0.45, 65], '--text-faint': [0.4, 44]
+  };
   const isHexColor = (value) => /^#[0-9a-f]{6}$/i.test(value || '');
+
+  function hslToHex(h, sat, light){
+    const amount = sat / 100 * Math.min(light / 100, 1 - light / 100);
+    const channel = (n) => {
+      const k = (n + h / 30) % 12;
+      const value = light / 100 - amount * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+      return Math.round(value * 255).toString(16).padStart(2, '0');
+    };
+    return '#' + channel(0) + channel(8) + channel(4);
+  }
 
   function setTheme(name, customHex){
     const custom = name === 'custom' && isHexColor(customHex);
     const key = custom ? 'custom' : (THEMES[name] ? name : 'dark');
-    const hex = custom ? customHex : THEMES[key];
+    const hex = custom ? customHex : THEMES[key].accent;
     const root = document.documentElement;
-    const rgb = hexToRgb(hex);
-    Object.entries(CUSTOM_SURFACES).forEach(([property, gray]) => {
-      if (!custom){ root.style.removeProperty(property); return; }
-      const mixed = [rgb.r, rgb.g, rgb.b].map(c =>
-        Math.round(gray * (1 - CUSTOM_TINT) + c * CUSTOM_TINT * (gray / 40 + 0.3)).toString(16).padStart(2, '0'));
-      root.style.setProperty(property, '#' + mixed.join(''));
+    const color = rgbToHsv(hexToRgb(hex));
+    const sat = custom ? Math.round(color.s * 48) : THEMES[key].sat;
+    Object.entries(THEME_SHADES).forEach(([property, [scale, light]]) => {
+      root.style.setProperty(property, hslToHex(color.h, sat * scale, light));
     });
-    root.setAttribute('data-theme', key);
+    root.style.setProperty('--border', hslToHex(color.h, sat, 70) + '1f');
+    root.style.setProperty('--border-strong', hslToHex(color.h, sat, 70) + '38');
     applyAccent(hex);
     accentSwatches.forEach(s => s.classList.toggle('active', s.dataset.value === key));
     accentCustomBtn.classList.toggle('active', custom);
     syncEditorTheme();
+    notifyHostTheme();
     try{
       localStorage.setItem('executorUiTheme', key);
       localStorage.setItem('executorUiAccent', hex);
@@ -3916,7 +3945,7 @@
     savedAccent = localStorage.getItem('executorUiAccent') || '';
   } catch(e){}
   // settings saved by the old two-control version: a hand-picked accent becomes a custom theme
-  const oldAccents = Object.values(THEMES).concat('#bdbdbd');
+  const oldAccents = Object.values(THEMES).map(t => t.accent).concat('#4f9cff', '#ef5d6c', '#3ecf8e');
   if (isHexColor(savedAccent) && !oldAccents.includes(savedAccent.toLowerCase())) savedTheme = 'custom';
   setTheme(savedTheme, savedAccent);
   accentSwatches.forEach(sw => {
@@ -4488,5 +4517,165 @@
 })();
 </script>
 
+<canvas id="seasonCanvas" aria-hidden="true"></canvas>
+<script>
+(() => {
+  const canvas = document.getElementById('seasonCanvas');
+  const ctx = canvas.getContext('2d');
+  const buttons = [...document.querySelectorAll('#seasonPicker .season-btn')];
+  const description = document.getElementById('seasonDesc');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const STORAGE_KEY = 'executorUiSeason';
+  const NAMES = { spring: 'cherry blossoms', summer: 'fireflies', autumn: 'falling leaves', winter: 'snow' };
+  const AREA_PER_PARTICLE = { spring: 20000, summer: 24000, autumn: 26000, winter: 11000 };
+  const LEAF_COLORS = ['#e8742c', '#d9452b', '#e2a62b', '#a85a24'];
+  const PETAL_COLORS = ['#ffc1da', '#ffa8cb', '#ffdbe9'];
+  let mode = 'auto', season = null, particles = [], width = 0, height = 0, last = 0, frame = 0;
+
+  // northern hemisphere, by month: Mar-May spring, Jun-Aug summer, Sep-Nov fall, Dec-Feb winter
+  const calendarSeason = () => ['winter', 'spring', 'summer', 'autumn'][Math.floor((new Date().getMonth() + 1) % 12 / 3)];
+  const random = (min, max) => min + Math.random() * (max - min);
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+  function spawn(anywhere){
+    const p = { x: random(0, width), y: anywhere ? random(0, height) : -20, phase: random(0, 6.28),
+                angle: random(0, 6.28), spin: random(-1.2, 1.2), alpha: random(0.35, 0.75) };
+    if (season === 'winter'){ p.size = random(1.5, 6); p.fall = 12 + p.size * 7; p.sway = 14; p.drift = 4; }
+    if (season === 'spring'){ p.size = random(4, 8); p.fall = random(22, 45); p.sway = 30; p.drift = 14; p.color = pick(PETAL_COLORS); p.blossom = Math.random() < 0.2; }
+    if (season === 'autumn'){ p.size = random(6, 11); p.fall = random(30, 60); p.sway = 40; p.drift = 10; p.color = pick(LEAF_COLORS); }
+    if (season === 'summer'){ p.size = random(1.4, 2.6); p.y = random(0, height); p.vx = random(-14, 14); p.vy = random(-10, 10); }
+    return p;
+  }
+
+  function drawFlake(p){
+    ctx.strokeStyle = ctx.fillStyle = '#eaf4ff';
+    if (p.size < 3.5){ ctx.beginPath(); ctx.arc(0, 0, p.size * 0.7, 0, 6.29); ctx.fill(); return; }
+    ctx.lineWidth = 1;
+    for (let arm = 0; arm < 6; arm++){
+      ctx.rotate(Math.PI / 3);
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(0, p.size);
+      ctx.moveTo(0, p.size * 0.55); ctx.lineTo(p.size * 0.28, p.size * 0.82);
+      ctx.moveTo(0, p.size * 0.55); ctx.lineTo(-p.size * 0.28, p.size * 0.82);
+      ctx.stroke();
+    }
+  }
+
+  // a sakura petal: rounded teardrop with a notched tip
+  function petalPath(r){
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-r, -r * 0.4, -r * 0.8, -r * 1.4, -r * 0.2, -r * 1.3);
+    ctx.lineTo(0, -r * 1.05);
+    ctx.lineTo(r * 0.2, -r * 1.3);
+    ctx.bezierCurveTo(r * 0.8, -r * 1.4, r, -r * 0.4, 0, 0);
+    ctx.fill();
+  }
+
+  function drawBlossom(p){
+    ctx.fillStyle = p.color;
+    if (!p.blossom){ petalPath(p.size); return; }
+    for (let i = 0; i < 5; i++){ ctx.rotate(Math.PI * 0.4); petalPath(p.size); }
+    ctx.fillStyle = '#ffd76a';
+    ctx.beginPath(); ctx.arc(0, 0, p.size * 0.22, 0, 6.29); ctx.fill();
+  }
+
+  function drawLeaf(p){
+    const r = p.size;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.moveTo(0, -r);
+    ctx.quadraticCurveTo(r, -r * 0.3, 0, r);
+    ctx.quadraticCurveTo(-r, -r * 0.3, 0, -r);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, -r * 0.7); ctx.lineTo(0, r * 1.35); ctx.stroke();
+  }
+
+  function drawFirefly(p, time){
+    const glow = Math.max(0.05, Math.sin(time * 0.0016 + p.phase * 3));
+    const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, p.size * 7);
+    halo.addColorStop(0, 'rgba(235,255,120,0.9)');
+    halo.addColorStop(0.2, 'rgba(200,240,80,0.35)');
+    halo.addColorStop(1, 'rgba(200,240,80,0)');
+    ctx.globalAlpha = glow;
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(0, 0, p.size * 7, 0, 6.29); ctx.fill();
+  }
+
+  function tick(time){
+    const dt = Math.min(0.05, (time - last) / 1000 || 0);
+    last = time;
+    ctx.clearRect(0, 0, width, height);
+    particles.forEach((p, i) => {
+      if (season === 'summer'){
+        p.vx += random(-30, 30) * dt; p.vy += random(-30, 30) * dt;
+        p.vx = Math.max(-18, Math.min(18, p.vx)); p.vy = Math.max(-14, Math.min(14, p.vy));
+        p.x = (p.x + p.vx * dt + width) % width;
+        p.y = (p.y + p.vy * dt + height) % height;
+      } else {
+        p.y += p.fall * dt;
+        p.x += (p.drift + Math.sin(time * 0.001 + p.phase) * p.sway) * dt;
+        p.angle += p.spin * dt;
+        if (p.y > height + 20){ particles[i] = spawn(false); return; }
+        p.x = (p.x + width) % width;
+      }
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.globalAlpha = p.alpha;
+      if (season === 'summer') drawFirefly(p, time);
+      else {
+        ctx.rotate(p.angle);
+        if (season === 'winter') drawFlake(p);
+        else if (season === 'spring') drawBlossom(p);
+        else drawLeaf(p);
+      }
+      ctx.restore();
+    });
+    frame = requestAnimationFrame(tick);
+  }
+
+  function resize(){
+    const ratio = window.devicePixelRatio || 1;
+    width = window.innerWidth; height = window.innerHeight;
+    canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  }
+
+  function refresh(force){
+    const next = reducedMotion.matches || mode === 'off' ? null : (mode === 'auto' ? calendarSeason() : mode);
+    description.textContent = reducedMotion.matches ? 'Paused because animations are turned off in Windows.'
+      : mode === 'auto' ? 'Auto: showing ' + NAMES[next] + ' for this time of year.'
+      : mode === 'off' ? 'Particles are off.' : 'Showing ' + NAMES[next] + '.';
+    if (!force && next === season) return;
+    season = next;
+    canvas.dataset.season = season || 'none';
+    cancelAnimationFrame(frame);
+    ctx.clearRect(0, 0, width, height);
+    if (!season){ particles = []; return; }
+    const count = Math.min(140, Math.round(width * height / AREA_PER_PARTICLE[season]));
+    particles = Array.from({ length: count }, () => spawn(true));
+    last = performance.now();
+    frame = requestAnimationFrame(tick);
+  }
+
+  function setMode(value){
+    mode = buttons.some(b => b.dataset.season === value) ? value : 'auto';
+    buttons.forEach(b => b.classList.toggle('active', b.dataset.season === mode));
+    try{ localStorage.setItem(STORAGE_KEY, mode); } catch(e){}
+    refresh(false);
+  }
+
+  buttons.forEach(b => b.addEventListener('click', () => setMode(b.dataset.season)));
+  window.addEventListener('resize', () => { resize(); refresh(true); });
+  reducedMotion.addEventListener('change', () => refresh(false));
+  setInterval(() => refresh(false), 60000);   // rolls the season over while the app stays open
+  resize();
+  let saved = 'auto';
+  try{ saved = localStorage.getItem(STORAGE_KEY) || saved; } catch(e){}
+  setMode(saved);
+})();
+</script>
 </body>
 </html>
