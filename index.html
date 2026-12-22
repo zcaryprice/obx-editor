@@ -237,6 +237,7 @@
 
 
   .titlebar{
+    user-select:none;
     height:48px;
     background:var(--titlebar);
     display:flex;
@@ -2119,7 +2120,7 @@
   <div class="titlebar">
     <div class="brand">
       <div class="brand-mark">
-        <img src="./Vel_meteor-HQ.png" alt="OblivionX">
+        <img src="./Vel_meteor-HQ.png" alt="OblivionX" draggable="false">
       </div>
       <span class="brand-name">OblivionX</span>
       <span class="brand-version" id="brandVersion" hidden>v17.7.0</span>
@@ -3451,22 +3452,52 @@
 
   document.getElementById('btnSave').addEventListener('click', () => {
     const t = tabs.find(t => t.id === activeId);
+    if (!t) return;
     const code = editor ? editor.getValue() : t.code;
-    const blob = new Blob([code], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = t.name.replace(/[^\w.\- \[\]]/g, '') + '.lua';
-    a.click();
-    URL.revokeObjectURL(url);
-    
-    t.savedCode = code;
-    updateDirtyIndicator();
-    log('info', 'Saved "' + t.name + '" to disk.');
+    webviewPost('save', { id: t.id, name: t.name, script: code });
   });
 
   document.getElementById('btnOpen').addEventListener('click', () => fileInput.click());
   document.getElementById('btnAttach').addEventListener('click', () => webviewPost('attach', {}));
+
+  const HOST_BRIDGE_VERSION = 2;
+  const HOST_LEVELS = { ok: 'ok', info: 'info', output: 'info', warn: 'info', error: 'err', err: 'err' };
+
+  window.consoleLog = (level, text) => {
+    const prefix = level === 'warn' ? 'Warning: ' : '';
+    log(HOST_LEVELS[level] || 'info', prefix + String(text));
+  };
+  window.hostAttachState = (attached) => {
+    const button = document.getElementById('btnAttach');
+    button.lastChild.textContent = attached ? 'Attached' : 'Attach';
+    consoleStatus.style.background = attached ? '#3ecf8e' : '';
+  };
+  window.applyState = (state) => window.hostAttachState(!!(state && state.attached));
+  window.hostSaved = (id, code, fileName) => {
+    const t = tabs.find(t => t.id === id);
+    if (t){ t.savedCode = code; updateDirtyIndicator(); saveState(); }
+    log('ok', 'Saved ' + fileName + '.');
+  };
+
+  const titlebar = document.querySelector('.titlebar');
+  const isDragSurface = (target) => !target.closest('button, input, a, .title-actions');
+  let dragOrigin = null;
+  titlebar.addEventListener('mousedown', (e) => {
+    dragOrigin = (e.button === 0 && isDragSurface(e.target)) ? { x: e.screenX, y: e.screenY } : null;
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!dragOrigin) return;
+    if (!(e.buttons & 1)){ dragOrigin = null; return; }
+    if (Math.abs(e.screenX - dragOrigin.x) + Math.abs(e.screenY - dragOrigin.y) < 4) return;
+    dragOrigin = null;
+    webviewPost('drag');
+  });
+  window.addEventListener('mouseup', () => { dragOrigin = null; });
+  titlebar.addEventListener('dblclick', (e) => {
+    if (isDragSurface(e.target)) webviewPost('window-maximize');
+  });
+
+  if (hasWebView2()) webviewPost('ready', { bridge: HOST_BRIDGE_VERSION });
 
   fileInput.addEventListener('change', (e) => {
     const file = e.target.files[0];
