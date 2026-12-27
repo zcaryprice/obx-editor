@@ -134,6 +134,7 @@
 
     --ok:#7ee787;
     --err:#ff7b72;
+    --warn:#e8c33c;
     --tab-active:#1f1f22;
     --ui-font:'Chillax', sans-serif;
     --window-radius:24px;
@@ -2101,6 +2102,17 @@
       gap:8px;
     }
   }
+
+  .log-warn,.console-level-dot.warn{color:var(--warn)} .console-level-dot.warn{background:var(--warn)}
+  .log-line{cursor:copy}
+  .drawer{position:fixed;top:48px;right:0;bottom:0;width:min(380px,100vw);z-index:45;display:flex;flex-direction:column;gap:10px;padding:14px;background:var(--titlebar);border-left:1px solid var(--border-strong);box-shadow:-20px 0 40px rgba(0,0,0,.45);animation:pageIn .18s ease-out}
+  .drawer[hidden]{display:none}
+  .drawer-head{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;font-weight:600}
+  .drawer-body{flex:1;min-height:0;overflow:auto}
+  .drawer pre{font:12px/1.6 'JetBrains Mono',monospace;white-space:pre;color:var(--text-dim)}
+  .drawer-actions{display:flex;gap:8px}
+  .lib-row{display:flex;gap:4px;align-items:center}
+  .lib-row .script-item{flex:1;min-width:0}
 </style>
 </head>
 <body>
@@ -2159,6 +2171,7 @@
         <button class="tool-btn" id="btnSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>Save</button>
       </div>
       <div class="tool-group">
+        <button class="tool-btn" id="btnLibrary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"/></svg>Library</button>
         <button class="tool-btn" id="btnAttach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>Attach</button>
       </div>
     </div>
@@ -2192,11 +2205,16 @@
               <label class="switch"><input type="checkbox" id="consoleLevelInfo" data-level="info" checked><span class="switch-track"></span></label>
             </div>
             <div class="dropdown-row">
+              <div class="dropdown-row-title dropdown-row-title-icon"><span class="console-level-dot warn"></span>Warnings</div>
+              <label class="switch"><input type="checkbox" data-level="warn" checked><span class="switch-track"></span></label>
+            </div>
+            <div class="dropdown-row">
               <div class="dropdown-row-title dropdown-row-title-icon"><span class="console-level-dot err"></span>Error logs</div>
               <label class="switch"><input type="checkbox" id="consoleLevelErr" data-level="err" checked><span class="switch-track"></span></label>
             </div>
           </div>
         </div>
+        <button class="icon-btn small" id="btnCopyConsole" data-tip="Copy console"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button>
         <button class="icon-btn small" id="btnClearConsole" data-tip="Clear console"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>
         <button class="icon-btn small toggle" id="btnToggleConsole" data-tip="Collapse console"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
       </div>
@@ -2285,6 +2303,15 @@
           <div class="settings-card-control">
             <button class="mini-btn" id="replayTourBtn">Replay</button>
           </div>
+        </div>
+      
+        <div class="settings-card">
+          <div class="settings-card-text"><div class="settings-card-title">Restore Session</div><div class="settings-card-desc">Reopen your tabs on the next launch.</div></div>
+          <div class="settings-card-control"><label class="switch"><input type="checkbox" id="restoreToggle"><span class="switch-track"></span></label></div>
+        </div>
+        <div class="settings-card">
+          <div class="settings-card-text"><div class="settings-card-title">Attach on Launch</div><div class="settings-card-desc">Send an attach request when the app starts.</div></div>
+          <div class="settings-card-control"><label class="switch"><input type="checkbox" id="autoAttachToggle"><span class="switch-track"></span></label></div>
         </div>
       </div>
       <div class="settings-pane" data-pane="appearance" hidden>
@@ -2699,7 +2726,13 @@
     </div>
   </div>
 
-  <input type="file" id="fileInput" accept=".lua,.txt" style="display:none">
+  <aside class="drawer" id="drawer" hidden aria-label="Side panel">
+  <div class="drawer-head"><span class="script-item-name" id="drawerTitle"></span><button class="mini-btn" id="drawerClose">Close</button></div>
+  <input type="text" class="script-search" id="drawerSearch" placeholder="Search library…">
+  <div class="drawer-body" id="drawerBody"></div>
+  <div class="drawer-actions" id="drawerActions"></div>
+</aside>
+<input type="file" id="fileInput" accept=".lua,.luau,.txt" style="display:none">
 
 
 
@@ -2756,7 +2789,7 @@
   const scriptList = document.getElementById('scriptList');
 
   
-  let consoleFilterLevels = new Set(['ok', 'info', 'err']);
+  let consoleFilterLevels = new Set(['ok', 'info', 'warn', 'err']);
   let consoleFilterText = '';
   let consoleMaxLines = 1000;
   let consoleAutoscroll = true;
@@ -2818,7 +2851,7 @@
       let data; try { data = typeof evt.data === 'string' ? JSON.parse(evt.data) : evt.data; } catch(e){ return; }
       if (!data || !data.action) return;
       if (data.action === 'console'){
-        const level = ['ok', 'info', 'err'].includes(data.level) ? data.level : 'info';
+        const level = ['ok', 'info', 'warn', 'err'].includes(data.level) ? data.level : 'info';
         log(level, String(data.text || ''));
         return;
       }
@@ -3227,7 +3260,9 @@
       ['Clear Editor', 'btnClear'],
       ['Clear Console', 'btnClearConsole'],
       ['Toggle Console', 'btnToggleConsole'],
-      ['Replay Welcome Tour', 'replayTourBtn']
+      ['Replay Welcome Tour', 'replayTourBtn'],
+      ['Open Library', 'btnLibrary'],
+      ['Copy Console', 'btnCopyConsole']
     ];
     actionDefs.forEach(([label, id]) => {
       cmds.push({ group: 'Actions', icon: '', label, hint: '', keywords: label.toLowerCase(), run: clickCommand(id) });
@@ -3239,7 +3274,8 @@
       ['Go to Script Hub', () => showPage('hub')],
       ['Go to Settings — General', () => { showPage('settings'); showSettingsPane('general'); }],
       ['Go to Settings — Appearance', () => { showPage('settings'); showSettingsPane('appearance'); }],
-      ['Go to Settings — Editor', () => { showPage('settings'); showSettingsPane('editor'); }]
+      ['Go to Settings — Editor', () => { showPage('settings'); showSettingsPane('editor'); }],
+      ['Go to Settings — Console', () => { showPage('settings'); showSettingsPane('console'); }]
     ];
     navDefs.forEach(([label, run]) => {
       cmds.push({ group: 'Navigate', icon: '', label, hint: '', keywords: label.toLowerCase(), run });
@@ -3419,7 +3455,10 @@
 
   
   document.getElementById('btnClear').addEventListener('click', () => {
-    if (editor) editor.setValue('');
+    if (!editor) return;
+    editor.pushUndoStop();
+    editor.executeEdits('clear', [{ range: editor.getModel().getFullModelRange(), text: '' }]);
+    editor.pushUndoStop();
   });
 
   
@@ -3456,7 +3495,7 @@
   document.getElementById('btnAttach').addEventListener('click', () => webviewPost('attach', {}));
 
   const HOST_BRIDGE_VERSION = 2;
-  const HOST_LEVELS = { ok: 'ok', info: 'info', output: 'info', warn: 'info', error: 'err', err: 'err' };
+  const HOST_LEVELS = { ok: 'ok', info: 'info', output: 'info', warn: 'warn', error: 'err', err: 'err' };
 
   window.consoleLog = (level, text) => {
     const prefix = level === 'warn' ? 'Warning: ' : '';
@@ -3499,7 +3538,7 @@
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      const t = { id: genId(), name: file.name.replace(/\.(lua|txt)$/i, ''), code: reader.result, savedCode: reader.result };
+      const t = { id: genId(), name: file.name.replace(/\.(luau?|txt)$/i, ''), code: reader.result, savedCode: reader.result };
       tabs.push(t);
       activeId = t.id;
       if (editor) editor.setModel(getModel(t));
@@ -4219,7 +4258,7 @@
     card.innerHTML =
       '<div class="hub-thumb-wrap">' +
         (imgUrl
-          ? '<img class="hub-thumb" src="' + imgUrl + '" loading="lazy" ' +
+          ? '<img class="hub-thumb" src="' + escapeHtml(imgUrl) + '" loading="lazy" ' +
             'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\';">' +
             '<div class="hub-thumb-ph" style="display:none"><img src="icon.png" alt=""></div>'
           : '<div class="hub-thumb-ph"><img src="icon.png" alt=""></div>') +
@@ -4230,7 +4269,7 @@
         '<div class="hub-card-meta">' +
           '<span class="hub-card-author">' +
             (avatarUrl
-              ? '<img class="hub-avatar" src="' + avatarUrl + '" loading="lazy" ' +
+              ? '<img class="hub-avatar" src="' + escapeHtml(avatarUrl) + '" loading="lazy" ' +
                 'onerror="this.outerHTML=\'' + HUB_USER.replace(/'/g, "\\'") + '\';">'
               : HUB_USER) +
             '<span>' + escapeHtml(author) + '</span>' +
@@ -4239,28 +4278,7 @@
         '</div>' +
       '</div>';
 
-    card.addEventListener('click', () => {
-      const t = { id: genId(), name: title, code: '-- fetching script…' };
-      tabs.push(t);
-      activeId = t.id;
-      if (editor) editor.setModel(getModel(t));
-      renderTabs();
-      showPage('editor');
-
-      const resolveCode = fetch('https://scriptblox.com/api/script/' + s._id)
-            .then(res => res.json())
-            .then(json => (json && json.script && json.script.script) || '');
-
-      resolveCode
-        .then(code => {
-          const model = getModel(t);
-          const value = code || '-- could not load script content';
-          model.setValue(value);
-          t.code = value;
-          saveState();
-        })
-        .catch(() => { const model = getModel(t); model.setValue('-- could not load script content'); });
-    });
+    card.addEventListener('click', () => previewScript(s));
 
     return card;
   }
@@ -4461,6 +4479,7 @@
       monaco.editor.setTheme('executorTheme');
     };
     syncEditorTheme();
+    registerLuaCompletions();
 
     await sessionReady;
     renderTabs();
@@ -4514,6 +4533,147 @@
 
     editorLoading.remove();
   });
+
+  // ---- added UI features ----
+  function openTab(name, code){
+    const t = { id: genId(), name, code };
+    tabs.push(t); activeId = t.id;
+    if (editor) editor.setModel(getModel(t));
+    renderTabs(); showPage('editor'); saveState();
+  }
+  async function copyText(text){
+    try{ await navigator.clipboard.writeText(text); }
+    catch(e){ log('err', 'Could not copy to clipboard.'); }
+  }
+  const lineText = l => [...l.children].map(c => c.textContent).join(' ');
+  document.getElementById('btnCopyConsole').addEventListener('click', () =>
+    copyText([...consoleBody.querySelectorAll('.log-line:not(.log-hidden)')].map(lineText).join('\n')));
+  consoleBody.addEventListener('click', e => {
+    const line = e.target.closest('.log-line');
+    if (line && !String(getSelection())) copyText(lineText(line));
+  });
+
+  document.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase(), mod = e.ctrlKey && !e.shiftKey && !e.altKey;
+    const id = (e.key === 'F5' || (mod && k === 'enter')) ? 'btnExecute' : mod && k === 's' ? 'btnSave' : mod && k === 'o' ? 'btnOpen' : null;
+    if (!id || currentPage === 'hub' || currentPage === 'settings' || !cmdkOverlay.hidden) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!e.repeat) document.getElementById(id).click();
+  }, true);
+
+  window.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+  window.addEventListener('drop', async e => {
+    if (!e.dataTransfer.files.length) return;
+    e.preventDefault(); e.stopPropagation();
+    for (const f of [...e.dataTransfer.files]){
+      if (!/\.(luau?|txt)$/i.test(f.name)){ log('err', 'Skipped ' + f.name + ': only .lua, .luau and .txt open.'); continue; }
+      openTab(f.name.replace(/\.(luau?|txt)$/i, ''), await f.text());
+    }
+  }, true);
+
+  const $ = id => document.getElementById(id);
+  const drawer = $('drawer'), dBody = $('drawerBody'), dActions = $('drawerActions'), dSearch = $('drawerSearch');
+  let drawerToken = 0;
+  function button(label, fn, cls){
+    const b = document.createElement('button');
+    b.className = 'mini-btn' + (cls ? ' ' + cls : ''); b.textContent = label; b.onclick = fn;
+    return b;
+  }
+  function showDrawer(title, search){
+    drawerToken++;
+    $('drawerTitle').textContent = title;
+    dSearch.hidden = !search; dSearch.value = '';
+    dBody.textContent = ''; dActions.textContent = '';
+    drawer.hidden = false;
+  }
+  const closeDrawer = () => { drawer.hidden = true; drawerToken++; };
+  $('drawerClose').onclick = closeDrawer;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+
+  async function previewScript(s){
+    showDrawer(s.title, false);
+    const token = drawerToken;
+    dBody.textContent = 'Loading script…';
+    let code = '';
+    try{
+      const res = await fetch('https://scriptblox.com/api/script/' + encodeURIComponent(s._id));
+      code = (await res.json()).script.script || '';
+    }catch(e){}
+    if (token !== drawerToken) return;
+    if (!code){
+      dBody.textContent = 'Could not load this script.';
+      dActions.append(button('Try again', () => previewScript(s)));
+      return;
+    }
+    const pre = document.createElement('pre'); pre.textContent = code;
+    dBody.replaceChildren(pre);
+    dActions.append(
+      button('Open in tab', () => { openTab(s.title, code); closeDrawer(); }),
+      button('Execute', () => webviewPost('execute', { script: code })),
+      button('Copy', () => copyText(code)));
+  }
+
+  const LIB_KEY = 'executorUiLibrary';
+  const readLib = () => { try{ const v = JSON.parse(localStorage.getItem(LIB_KEY)); return Array.isArray(v) ? v : []; }catch(e){ return []; } };
+  function writeLib(v){
+    try{ localStorage.setItem(LIB_KEY, JSON.stringify(v)); }
+    catch(e){ log('err', 'Library is full. Delete a script and save again.'); }
+  }
+  function renderLib(){
+    const q = dSearch.value.toLowerCase();
+    const items = readLib().filter(x => x.name.toLowerCase().includes(q)).sort((a, b) => (b.fav || 0) - (a.fav || 0) || a.name.localeCompare(b.name));
+    dBody.textContent = items.length ? '' : (q ? 'No scripts match.' : 'No saved scripts yet. Save the current tab below.');
+    const update = (name, fn) => { writeLib(readLib().flatMap(x => x.name === name ? fn(x) : [x])); renderLib(); };
+    items.forEach(x => {
+      const row = document.createElement('div'); row.className = 'lib-row';
+      const name = document.createElement('div'); name.className = 'script-item';
+      const label = document.createElement('span'); label.className = 'script-item-name'; label.textContent = x.name;
+      name.append(label);
+      name.onclick = () => { openTab(x.name, x.code); closeDrawer(); };
+      const del = button('Delete', () => {
+        if (!del.classList.contains('armed')){ del.classList.add('armed'); del.textContent = 'Confirm'; return; }
+        update(x.name, () => []);
+      }, 'danger');
+      row.append(name, button(x.fav ? '★' : '☆', () => update(x.name, v => [Object.assign(v, { fav: v.fav ? 0 : 1 })])), del);
+      dBody.append(row);
+    });
+  }
+  dSearch.oninput = renderLib;
+  $('btnLibrary').onclick = () => {
+    showDrawer('Library', true);
+    dActions.append(button('Save current tab', () => {
+      const t = tabs.find(t => t.id === activeId);
+      if (!t) return;
+      const lib = readLib(), old = lib.find(x => x.name === t.name);
+      const code = editor ? editor.getValue() : t.code;
+      if (old) old.code = code; else lib.push({ name: t.name, code, fav: 0 });
+      writeLib(lib); renderLib();
+      log('ok', (old ? 'Updated ' : 'Saved ') + t.name + ' in the library.');
+    }));
+    renderLib();
+  };
+
+  function bindToggle(id, key, fallback){
+    const el = $(id);
+    try{ el.checked = (localStorage.getItem(key) || fallback) === 'on'; }catch(e){}
+    el.onchange = () => { try{ localStorage.setItem(key, el.checked ? 'on' : 'off'); }catch(e){} };
+    return el;
+  }
+  bindToggle('restoreToggle', 'executorUiRestoreSession', 'on');
+  if (bindToggle('autoAttachToggle', 'executorUiAutoAttach', 'off').checked && hasWebView2()) webviewPost('attach', {});
+
+  function registerLuaCompletions(){
+    const words = ('game workspace script Instance.new Vector3.new Vector2.new CFrame.new Color3.fromRGB UDim2.new task.wait task.spawn task.delay ' +
+      'GetService FindFirstChild WaitForChild GetChildren GetDescendants IsA Destroy Clone Connect Players LocalPlayer Character HumanoidRootPart Humanoid ' +
+      'RunService RenderStepped Heartbeat UserInputService TweenService ReplicatedStorage HttpGet loadstring getgenv pcall ipairs pairs print warn').split(' ');
+    monaco.languages.registerCompletionItemProvider('lua', {
+      provideCompletionItems(model, position){
+        const w = model.getWordUntilPosition(position);
+        const range = new monaco.Range(position.lineNumber, w.startColumn, position.lineNumber, w.endColumn);
+        return { suggestions: words.map(x => ({ label: x, insertText: x, range, kind: monaco.languages.CompletionItemKind.Text })) };
+      }
+    });
+  }
 })();
 </script>
 
