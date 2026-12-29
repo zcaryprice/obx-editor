@@ -4924,7 +4924,7 @@ find.className='nav-search';find.placeholder='Search settings…';sn.prepend(fin
 find.oninput=()=>{const v=find.value.toLowerCase();document.querySelectorAll('.settings-pane').forEach(p=>{
   p.querySelectorAll('.settings-card').forEach(c=>c.style.display=c.textContent.toLowerCase().includes(v)?'':'none')})};
 const reset=document.createElement('button');reset.className='mini-btn';reset.textContent='Reset all settings';reset.style.marginTop='auto';sn.append(reset);
-reset.onclick=()=>{if(reset.dataset.armed){Object.keys(localStorage).filter(k=>k.startsWith('executorUi')&&!['executorUiState','executorUiLibrary','executorUiTourSeen','executorUiAiChats','executorUiAiKey'].includes(k)).forEach(k=>localStorage.removeItem(k));location.reload()}else{reset.dataset.armed=1;reset.textContent='Click again to reset'}};
+reset.onclick=()=>{if(reset.dataset.armed){Object.keys(localStorage).filter(k=>k.startsWith('executorUi')&&!['executorUiState','executorUiLibrary','executorUiTourSeen','executorUiAiChats','executorUiAiToken'].includes(k)).forEach(k=>localStorage.removeItem(k));location.reload()}else{reset.dataset.armed=1;reset.textContent='Click again to reset'}};
 
 try{if(!localStorage.getItem('executorUiTheme'))document.querySelector('.accent-swatch[data-value="mono"]').click();
 if(localStorage.getItem('executorUiTourSeen'))$('navHomeBtn').click()}catch(e){}
@@ -4938,16 +4938,17 @@ const btn=document.createElement('button');btn.className='icon-btn tip-down';btn
 btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M11 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 3v4M17 5h4"/></svg>';
 nav.insertBefore(btn,$('navSettingsBtn'));
 const page=document.createElement('div');page.className='ai';page.hidden=true;
-page.innerHTML=`<aside><button class="new">New chat</button><div class="chats"></div><div style="margin-top:auto">Google Gemini</div><input class="key" type="password" placeholder="API key" aria-label="API key"><input class="model" aria-label="Model"></aside>
+page.innerHTML=`<aside><button class="new">New chat</button><div class="chats"></div><div style="margin-top:auto">AI relay</div><input class="key" type="password" placeholder="Relay token" aria-label="Relay token"><input class="model" aria-label="Relay address"></aside>
 <main><div class="top"><button class="side">Chats</button></div><div class="log"></div>
 <div class="ask"><button class="clip" title="Attach a file">+</button><textarea rows="1" placeholder="Ask AI for help…"></textarea><button class="send" aria-label="Send">↑</button></div><input type="file" hidden accept=".lua,.luau,.txt,.json"></main>`;
 document.querySelector('.titlebar').after(page);
 const q=c=>page.querySelector(c), log=q('.log'), box=q('textarea'), key=q('.key'), model=q('.model'), file=q('input[type=file]');
 const get=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}}, set=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+try{localStorage.removeItem('executorUiAiKey')}catch(e){}
 let chats=[];try{chats=JSON.parse(get('executorUiAiChats','[]'))||[]}catch(e){}
 let cur=null, attached=null, busy=false;
-key.value=get('executorUiAiKey','');model.value=get('executorUiAiModel','gemini-flash-latest');
-key.onchange=()=>set('executorUiAiKey',key.value.trim());model.onchange=()=>set('executorUiAiModel',model.value.trim());
+key.value=get('executorUiAiToken','');model.value=get('executorUiAiRelay','http://127.0.0.1:8787/chat');
+key.onchange=()=>set('executorUiAiToken',key.value.trim());model.onchange=()=>set('executorUiAiRelay',model.value.trim());
 const save=()=>set('executorUiAiChats',JSON.stringify(chats.slice(0,30)));
 const mk=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n};
 function draw(){
@@ -4963,15 +4964,15 @@ function draw(){
 }
 async function send(){
   const t=box.value.trim();if(busy||(!t&&!attached))return;
-  if(!key.value.trim()){q('aside').hidden=false;key.focus();key.placeholder='Enter your API key first';return}
+  if(!key.value.trim()){q('aside').hidden=false;key.focus();key.placeholder='Enter your relay token first';return}
   if(!cur){cur={title:(t||attached.name).slice(0,30),msgs:[]};chats.unshift(cur)}
   const chat=cur;
   chat.msgs.push({role:'user',text:attached?`${t}\n\n--- ${attached.name} ---\n${attached.body}`:t,show:attached?`${t}\n[${attached.name}]`:t});
   attached=null;q('.clip').textContent='+';box.value='';busy=true;draw();
   try{
-    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model.value.trim())}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key.value.trim()},body:JSON.stringify({contents:chat.msgs.filter(m=>!m.error).map(m=>({role:m.role,parts:[{text:m.text}]}))})});
+    const r=await fetch(model.value.trim(),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key.value.trim()},body:JSON.stringify({messages:chat.msgs.filter(m=>!m.error).map(m=>({role:m.role==='model'?'assistant':'user',content:m.text}))})});
     const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);
-    const out=j.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('');if(!out)throw new Error('Empty response');
+    const out=j.choices?.[0]?.message?.content;if(!out)throw new Error('Empty response');
     chat.msgs.push({role:'model',text:out});
   }catch(e){const last=chat.msgs[chat.msgs.length-1];box.value=last.text;chat.msgs.push({role:'model',text:'Request failed: '+e.message,error:true});last.error=true}
   busy=false;save();draw();
