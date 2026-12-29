@@ -4887,8 +4887,8 @@ const st=el('<span class="att">Not attached</span><span><span id="pos">Ln 1, Col
 $('editorPage').append(st);
 const wait=setInterval(()=>{const e=window.monaco&&monaco.editor.getEditors&&monaco.editor.getEditors()[0];if(!e)return;clearInterval(wait);
   e.updateOptions({automaticLayout:true});e.onDidChangeCursorPosition(v=>$('pos').textContent=`Ln ${v.position.lineNumber}, Col ${v.position.column}`)},300);
-window.chrome?.webview?.addEventListener('message',ev=>{let d=ev.data;try{if(typeof d==='string')d=JSON.parse(d)}catch(e){return}
-  if(d?.action==='attach')document.querySelectorAll('.att').forEach(n=>n.textContent=d.ok?'Attached':'Not attached')});
+const hostAttach=window.hostAttachState;
+window.hostAttachState=on=>{if(hostAttach)hostAttach(on);document.querySelectorAll('.att').forEach(n=>n.textContent=on?'Attached':'Not attached')};
 
 const sn=document.querySelector('.settings-nav'), find=document.createElement('input');
 find.className='nav-search';find.placeholder='Search settings…';sn.prepend(find);
