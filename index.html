@@ -2113,6 +2113,49 @@
   .drawer-actions{display:flex;gap:8px}
   .lib-row{display:flex;gap:4px;align-items:center}
   .lib-row .script-item{flex:1;min-width:0}
+
+/* ---- flat neutral shell ---- */
+html:root{--desk:#141414!important;--win:#141414!important;--titlebar:#141414!important;--tabbar:#141414!important;--toolbar:#141414!important;--editor:#131313!important;--gutter:#131313!important;--console:#141414!important;--tab-active:#1c1c1c!important;--window-radius:8px}
+body{background:#141414}
+.titlebar{height:56px;border-bottom:0;position:relative}
+.topnav{position:absolute;left:50%;top:0;height:56px;transform:translateX(-50%);display:flex;gap:16px;align-items:center}
+.topnav .icon-btn{position:relative;width:32px}
+.topnav .icon-btn.active{background:none}
+.topnav .icon-btn.active::before{content:"";position:absolute;left:4px;right:4px;bottom:-9px;height:2px;border:0;background:var(--text);opacity:1}
+.title-actions{background:#1b1b1b;border-radius:9px;padding:3px 6px}.title-actions .win-divider{display:none}
+.editor-page:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr) 210px;grid-template-rows:auto minmax(80px,1fr) auto 30px}
+.editor-page>.tab-toolbar,.editor-page>.editor-wrap,.editor-page>.console-wrap,.statusbar{grid-column:1;min-width:0}
+.tab-toolbar{border:0}.toolbar{background:#1c1c1c;margin:0 10px;border-radius:0 10px 10px 10px}
+.tool-btn.primary{background:none;color:var(--text)}
+.explorer{grid-column:2;grid-row:1/5;background:#1a1a1a;border-radius:10px;margin:4px 8px 8px 0;padding:12px;overflow:auto;font-size:13px}
+.explorer b{display:block;margin:14px 0 6px}.explorer b:first-child{margin-top:0}
+.explorer button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text-dim);font:inherit;padding:6px 8px;border-radius:6px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.explorer button:hover{background:#262626;color:var(--text)}
+.explorer input,.nav-search{width:100%;background:#1e1e1e;border:0;border-radius:8px;padding:9px 10px;color:var(--text);font:inherit;font-size:13px}
+.statusbar{display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:11px;color:var(--text-dim);border-top:1px solid var(--border)}
+.home{flex:1;overflow:auto;padding:20px max(24px,calc(50% - 380px))}.home[hidden]{display:none}
+.home h1{font-size:28px}.home h2{font-size:15px;margin:28px 0 10px}
+.home .box,.settings-pane{background:#1b1b1b;border-radius:14px;padding:2px 20px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;font-size:14px}
+.row+.row,.settings-pane .settings-card+.settings-card{border-top:1px solid var(--border)}
+.row small{display:block;color:var(--text-dim);font-size:12px}
+.settings-pane .settings-card{background:none;border:0;border-radius:0;box-shadow:none;margin:0;padding:14px 0}
+.settings-card-icon,.settings-nav-section{display:none}
+.settings-pane[hidden]{display:none!important}
+@media(max-width:700px){.explorer{display:none}.editor-page:not([hidden]){grid-template-columns:minmax(0,1fr)}.topnav{gap:2px}.brand-name{display:none}}
+
+.ai{flex:1;min-height:0;display:flex;gap:10px;padding:0 10px 10px}.ai[hidden],.ai aside[hidden]{display:none}
+.ai aside{width:220px;display:flex;flex-direction:column;gap:6px;background:#1b1b1b;border-radius:12px;padding:10px;overflow:auto}
+.ai main{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.ai button,.ai input,.ai textarea{font:inherit;font-size:13px;color:var(--text);background:#222;border:0;border-radius:8px;padding:8px 11px}
+.ai button{cursor:pointer}.ai button:hover{background:#2c2c2c}
+.ai .top{display:flex;gap:8px}.ai .log{flex:1;overflow:auto}
+.ai .msg{padding:10px 12px;margin:0 0 8px;border-radius:10px;white-space:pre-wrap;word-break:break-word;font-size:13px;user-select:text}
+.ai .msg.user{background:#232323;margin-left:15%}
+.ai .empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+.ai .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.ai .ask{display:flex;gap:8px;background:#1d1d1d;border-radius:12px;padding:8px}.ai textarea{flex:1;resize:none;background:none;outline:0}
+@media(max-width:700px){.ai aside{display:none}}
 </style>
 </head>
 <body>
@@ -4835,6 +4878,113 @@
   let saved = 'auto';
   try{ saved = localStorage.getItem(STORAGE_KEY) || saved; } catch(e){}
   setMode(saved);
+})();
+</script>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id), el=(h,c)=>{const d=document.createElement('div');d.className=c;d.innerHTML=h;return d};
+const bar=document.querySelector('.titlebar'), nav=el('','topnav');
+nav.innerHTML='<button class="icon-btn tip-down" id="navHomeBtn" data-tip="Home" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button>';
+['navEditorBtn','navHubBtn','navSettingsBtn'].forEach(i=>nav.append($(i)));bar.append(nav);
+
+const home=el(`<h1>Home</h1><h2>Status</h2><div class="box">
+<div class="row"><span>Roblox session<small>Updates when the host answers Attach</small></span><span class="att">Not attached</span></div>
+<div class="row"><span>Library<small>Saved scripts</small></span><span id="libCount">0</span></div></div>
+<h2>Quick actions</h2><div class="box">${[['Editor','Write and run Lua scripts.','navEditorBtn'],['Script Hub','Browse ScriptBlox.','navHubBtn'],['Settings','Appearance, editor and console.','navSettingsBtn']].map(a=>`<div class="row"><span>${a[0]}<small>${a[1]}</small></span><button class="mini-btn" data-go="${a[2]}">Open</button></div>`).join('')}</div>`,'home');
+home.hidden=true;bar.after(home);
+home.onclick=e=>{const g=e.target.dataset.go;if(g)$(g).click()};
+const pages=['editorPage','hubPage','settingsPage'].map($);
+const lib=()=>{try{const v=JSON.parse(localStorage.getItem('executorUiLibrary'));return Array.isArray(v)?v:[]}catch(e){return[]}};
+$('navHomeBtn').onclick=()=>{pages.forEach(p=>p.hidden=true);nav.querySelectorAll('.icon-btn').forEach(b=>b.classList.remove('active'));home.hidden=false;$('navHomeBtn').classList.add('active');$('libCount').textContent=lib().length;$('drawer').hidden=true};
+const mo=new MutationObserver(()=>{if(pages.some(p=>!p.hidden)){home.hidden=true;$('navHomeBtn').classList.remove('active')}});
+pages.forEach(p=>mo.observe(p,{attributes:true,attributeFilter:['hidden']}));
+
+const ex=el('<b>Explorer</b><input placeholder="Search file…" aria-label="Search files"><div></div>','explorer'), list=ex.lastChild, q=ex.querySelector('input');
+const st=el('<span class="att">Not attached</span><span><span id="pos">Ln 1, Col 1</span> &nbsp; UTF-8 &nbsp; Lua</span>','statusbar');
+$('editorPage').append(st,ex);
+function draw(){
+  list.textContent='';
+  const group=(title,items)=>{const h=document.createElement('b');h.textContent=title+' ('+items.length+')';list.append(h);
+    items.filter(i=>i[0].toLowerCase().includes(q.value.toLowerCase())).forEach(([n,f])=>{const b=document.createElement('button');b.textContent=n;b.onclick=f;list.append(b)})};
+  group('Open tabs',[...document.querySelectorAll('#tabScroll .tab')].map(t=>[t.textContent.trim(),()=>t.click()]));
+  group('Library',lib().map(x=>[x.name,()=>$('btnLibrary').click()]));
+}
+q.oninput=draw;draw();
+new MutationObserver(draw).observe($('tabScroll'),{childList:true,subtree:true});
+new MutationObserver(draw).observe($('drawer'),{childList:true,subtree:true,attributes:true});
+
+const wait=setInterval(()=>{const e=window.monaco&&monaco.editor.getEditors&&monaco.editor.getEditors()[0];if(!e)return;clearInterval(wait);
+  e.updateOptions({automaticLayout:true});e.onDidChangeCursorPosition(v=>$('pos').textContent=`Ln ${v.position.lineNumber}, Col ${v.position.column}`)},300);
+window.chrome?.webview?.addEventListener('message',ev=>{let d=ev.data;try{if(typeof d==='string')d=JSON.parse(d)}catch(e){return}
+  if(d?.action==='attach')document.querySelectorAll('.att').forEach(n=>n.textContent=d.ok?'Attached':'Not attached')});
+
+const sn=document.querySelector('.settings-nav'), find=document.createElement('input');
+find.className='nav-search';find.placeholder='Search settings…';sn.prepend(find);
+find.oninput=()=>{const v=find.value.toLowerCase();document.querySelectorAll('.settings-pane').forEach(p=>{
+  p.querySelectorAll('.settings-card').forEach(c=>c.style.display=c.textContent.toLowerCase().includes(v)?'':'none')})};
+const reset=document.createElement('button');reset.className='mini-btn';reset.textContent='Reset all settings';reset.style.marginTop='auto';sn.append(reset);
+reset.onclick=()=>{if(reset.dataset.armed){Object.keys(localStorage).filter(k=>k.startsWith('executorUi')&&!['executorUiState','executorUiLibrary','executorUiTourSeen','executorUiAiChats','executorUiAiKey'].includes(k)).forEach(k=>localStorage.removeItem(k));location.reload()}else{reset.dataset.armed=1;reset.textContent='Click again to reset'}};
+
+try{if(!localStorage.getItem('executorUiTheme'))document.querySelector('.accent-swatch[data-value="mono"]').click();
+if(localStorage.getItem('executorUiTourSeen'))$('navHomeBtn').click()}catch(e){}
+})();
+</script>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id), nav=document.querySelector('.topnav');
+const btn=document.createElement('button');btn.className='icon-btn tip-down';btn.dataset.tip='AI';btn.ariaLabel='AI';
+btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M11 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 3v4M17 5h4"/></svg>';
+nav.insertBefore(btn,$('navSettingsBtn'));
+const page=document.createElement('div');page.className='ai';page.hidden=true;
+page.innerHTML=`<aside><button class="new">New chat</button><div class="chats"></div><div style="margin-top:auto">Google Gemini</div><input class="key" type="password" placeholder="API key" aria-label="API key"><input class="model" aria-label="Model"></aside>
+<main><div class="top"><button class="side">Chats</button></div><div class="log"></div>
+<div class="ask"><button class="clip" title="Attach a file">+</button><textarea rows="1" placeholder="Ask AI for help…"></textarea><button class="send" aria-label="Send">↑</button></div><input type="file" hidden accept=".lua,.luau,.txt,.json"></main>`;
+document.querySelector('.titlebar').after(page);
+const q=c=>page.querySelector(c), log=q('.log'), box=q('textarea'), key=q('.key'), model=q('.model'), file=q('input[type=file]');
+const get=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}}, set=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let chats=[];try{chats=JSON.parse(get('executorUiAiChats','[]'))||[]}catch(e){}
+let cur=null, attached=null, busy=false;
+key.value=get('executorUiAiKey','');model.value=get('executorUiAiModel','gemini-flash-latest');
+key.onchange=()=>set('executorUiAiKey',key.value.trim());model.onchange=()=>set('executorUiAiModel',model.value.trim());
+const save=()=>set('executorUiAiChats',JSON.stringify(chats.slice(0,30)));
+const mk=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n};
+function draw(){
+  const side=q('.chats');side.textContent='';
+  chats.forEach(c=>{const row=mk('div','top'),open=mk('button','',c.title),del=mk('button','','×');open.style.cssText='flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-align:left';del.ariaLabel='Delete chat';
+    open.onclick=()=>{cur=c;draw()};del.onclick=()=>{chats=chats.filter(x=>x!==c);if(cur===c)cur=null;save();draw()};row.append(open,del);side.append(row)});
+  log.textContent='';
+  if(!cur){const e=mk('div','empty'),chips=mk('div','chips');e.append(mk('h2','','What are we building?'),mk('small','','Paste your code or attach a file.'),chips);
+    [['Explain a script','Explain this script:'],['Optimize Lua','Optimize this Lua:'],['Find issues','Find issues in this code:'],['Add comments','Add comments to this code:']].forEach(([t,p])=>{const b=mk('button','',t);b.onclick=()=>{box.value=p+'\n';box.focus()};chips.append(b)});log.append(e);return}
+  cur.msgs.forEach(m=>{const d=mk('div','msg '+m.role,m.show||m.text);
+    if(m.role==='model'){const c=mk('button','','Copy');c.onclick=()=>navigator.clipboard.writeText(m.text);d.append(document.createElement('br'),c)}log.append(d)});
+  if(busy)log.append(mk('div','msg','Thinking…'));log.scrollTop=log.scrollHeight;
+}
+async function send(){
+  const t=box.value.trim();if(busy||(!t&&!attached))return;
+  if(!key.value.trim()){q('aside').hidden=false;key.focus();key.placeholder='Enter your API key first';return}
+  if(!cur){cur={title:(t||attached.name).slice(0,30),msgs:[]};chats.unshift(cur)}
+  const chat=cur;
+  chat.msgs.push({role:'user',text:attached?`${t}\n\n--- ${attached.name} ---\n${attached.body}`:t,show:attached?`${t}\n[${attached.name}]`:t});
+  attached=null;q('.clip').textContent='+';box.value='';busy=true;draw();
+  try{
+    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model.value.trim())}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key.value.trim()},body:JSON.stringify({contents:chat.msgs.filter(m=>!m.error).map(m=>({role:m.role,parts:[{text:m.text}]}))})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);
+    const out=j.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('');if(!out)throw new Error('Empty response');
+    chat.msgs.push({role:'model',text:out});
+  }catch(e){const last=chat.msgs[chat.msgs.length-1];box.value=last.text;chat.msgs.push({role:'model',text:'Request failed: '+e.message,error:true});last.error=true}
+  busy=false;save();draw();
+}
+q('.send').onclick=send;box.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
+q('.new').onclick=()=>{cur=null;draw()};q('.side').onclick=()=>q('aside').hidden=!q('aside').hidden;
+q('.clip').onclick=()=>file.click();file.onchange=async()=>{const f=file.files[0];if(!f)return;attached={name:f.name,body:await f.text()};q('.clip').textContent=f.name;file.value=''};
+const pages=['editorPage','hubPage','settingsPage'].map($), home=document.querySelector('.home');
+const leave=()=>{page.hidden=true;btn.classList.remove('active')};
+btn.onclick=()=>{pages.forEach(p=>p.hidden=true);home.hidden=true;$('drawer').hidden=true;nav.querySelectorAll('.icon-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');page.hidden=false};
+$('navHomeBtn').addEventListener('click',leave);
+const mo=new MutationObserver(()=>{if(pages.some(p=>!p.hidden))leave()});pages.forEach(p=>mo.observe(p,{attributes:true,attributeFilter:['hidden']}));
+draw();
 })();
 </script>
 </body>
