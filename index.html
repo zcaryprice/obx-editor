@@ -2123,15 +2123,11 @@ body{background:#141414}
 .topnav .icon-btn.active{background:none}
 .topnav .icon-btn.active::before{content:"";position:absolute;left:4px;right:4px;bottom:-9px;height:2px;border:0;background:var(--text);opacity:1}
 .title-actions{background:#1b1b1b;border-radius:9px;padding:3px 6px}.title-actions .win-divider{display:none}
-.editor-page:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr) 210px;grid-template-rows:auto minmax(80px,1fr) auto 30px}
+.editor-page:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(80px,1fr) auto 30px}
 .editor-page>.tab-toolbar,.editor-page>.editor-wrap,.editor-page>.console-wrap,.statusbar{grid-column:1;min-width:0}
 .tab-toolbar{border:0}.toolbar{background:#1c1c1c;margin:0 10px;border-radius:0 10px 10px 10px}
 .tool-btn.primary{background:none;color:var(--text)}
-.explorer{grid-column:2;grid-row:1/5;background:#1a1a1a;border-radius:10px;margin:4px 8px 8px 0;padding:12px;overflow:auto;font-size:13px}
-.explorer b{display:block;margin:14px 0 6px}.explorer b:first-child{margin-top:0}
-.explorer button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text-dim);font:inherit;padding:6px 8px;border-radius:6px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.explorer button:hover{background:#262626;color:var(--text)}
-.explorer input,.nav-search{width:100%;background:#1e1e1e;border:0;border-radius:8px;padding:9px 10px;color:var(--text);font:inherit;font-size:13px}
+.nav-search{width:100%;background:#1e1e1e;border:0;border-radius:8px;padding:9px 10px;color:var(--text);font:inherit;font-size:13px}
 .statusbar{display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:11px;color:var(--text-dim);border-top:1px solid var(--border)}
 .home{flex:1;overflow:auto;padding:20px max(24px,calc(50% - 380px))}.home[hidden]{display:none}
 .home h1{font-size:28px}.home h2{font-size:15px;margin:28px 0 10px}
@@ -2142,7 +2138,7 @@ body{background:#141414}
 .settings-pane .settings-card{background:none;border:0;border-radius:0;box-shadow:none;margin:0;padding:14px 0}
 .settings-card-icon,.settings-nav-section{display:none}
 .settings-pane[hidden]{display:none!important}
-@media(max-width:700px){.explorer{display:none}.editor-page:not([hidden]){grid-template-columns:minmax(0,1fr)}.topnav{gap:2px}.brand-name{display:none}}
+@media(max-width:700px){.topnav{gap:2px}.brand-name{display:none}}
 </style>
 </head>
 <body>
@@ -4887,20 +4883,8 @@ $('navHomeBtn').onclick=()=>{pages.forEach(p=>p.hidden=true);nav.querySelectorAl
 const mo=new MutationObserver(()=>{if(pages.some(p=>!p.hidden)){home.hidden=true;$('navHomeBtn').classList.remove('active')}});
 pages.forEach(p=>mo.observe(p,{attributes:true,attributeFilter:['hidden']}));
 
-const ex=el('<b>Explorer</b><input placeholder="Search file…" aria-label="Search files"><div></div>','explorer'), list=ex.lastChild, q=ex.querySelector('input');
 const st=el('<span class="att">Not attached</span><span><span id="pos">Ln 1, Col 1</span> &nbsp; UTF-8 &nbsp; Lua</span>','statusbar');
-$('editorPage').append(st,ex);
-function draw(){
-  list.textContent='';
-  const group=(title,items)=>{const h=document.createElement('b');h.textContent=title+' ('+items.length+')';list.append(h);
-    items.filter(i=>i[0].toLowerCase().includes(q.value.toLowerCase())).forEach(([n,f])=>{const b=document.createElement('button');b.textContent=n;b.onclick=f;list.append(b)})};
-  group('Open tabs',[...document.querySelectorAll('#tabScroll .tab')].map(t=>[t.textContent.trim(),()=>t.click()]));
-  group('Library',lib().map(x=>[x.name,()=>$('btnLibrary').click()]));
-}
-q.oninput=draw;draw();
-new MutationObserver(draw).observe($('tabScroll'),{childList:true,subtree:true});
-new MutationObserver(draw).observe($('drawer'),{childList:true,subtree:true,attributes:true});
-
+$('editorPage').append(st);
 const wait=setInterval(()=>{const e=window.monaco&&monaco.editor.getEditors&&monaco.editor.getEditors()[0];if(!e)return;clearInterval(wait);
   e.updateOptions({automaticLayout:true});e.onDidChangeCursorPosition(v=>$('pos').textContent=`Ln ${v.position.lineNumber}, Col ${v.position.column}`)},300);
 window.chrome?.webview?.addEventListener('message',ev=>{let d=ev.data;try{if(typeof d==='string')d=JSON.parse(d)}catch(e){return}
