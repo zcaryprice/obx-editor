@@ -2143,19 +2143,6 @@ body{background:#141414}
 .settings-card-icon,.settings-nav-section{display:none}
 .settings-pane[hidden]{display:none!important}
 @media(max-width:700px){.explorer{display:none}.editor-page:not([hidden]){grid-template-columns:minmax(0,1fr)}.topnav{gap:2px}.brand-name{display:none}}
-
-.ai{flex:1;min-height:0;display:flex;gap:10px;padding:0 10px 10px}.ai[hidden],.ai aside[hidden]{display:none}
-.ai aside{width:220px;display:flex;flex-direction:column;gap:6px;background:#1b1b1b;border-radius:12px;padding:10px;overflow:auto}
-.ai main{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
-.ai button,.ai input,.ai textarea{font:inherit;font-size:13px;color:var(--text);background:#222;border:0;border-radius:8px;padding:8px 11px}
-.ai button{cursor:pointer}.ai button:hover{background:#2c2c2c}
-.ai .top{display:flex;gap:8px}.ai .log{flex:1;overflow:auto}
-.ai .msg{padding:10px 12px;margin:0 0 8px;border-radius:10px;white-space:pre-wrap;word-break:break-word;font-size:13px;user-select:text}
-.ai .msg.user{background:#232323;margin-left:15%}
-.ai .empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
-.ai .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.ai .ask{display:flex;gap:8px;background:#1d1d1d;border-radius:12px;padding:8px}.ai textarea{flex:1;resize:none;background:none;outline:0}
-@media(max-width:700px){.ai aside{display:none}}
 </style>
 </head>
 <body>
@@ -4924,69 +4911,12 @@ find.className='nav-search';find.placeholder='Search settings…';sn.prepend(fin
 find.oninput=()=>{const v=find.value.toLowerCase();document.querySelectorAll('.settings-pane').forEach(p=>{
   p.querySelectorAll('.settings-card').forEach(c=>c.style.display=c.textContent.toLowerCase().includes(v)?'':'none')})};
 const reset=document.createElement('button');reset.className='mini-btn';reset.textContent='Reset all settings';reset.style.marginTop='auto';sn.append(reset);
-reset.onclick=()=>{if(reset.dataset.armed){Object.keys(localStorage).filter(k=>k.startsWith('executorUi')&&!['executorUiState','executorUiLibrary','executorUiTourSeen','executorUiAiChats','executorUiAiToken'].includes(k)).forEach(k=>localStorage.removeItem(k));location.reload()}else{reset.dataset.armed=1;reset.textContent='Click again to reset'}};
+reset.onclick=()=>{if(reset.dataset.armed){Object.keys(localStorage).filter(k=>k.startsWith('executorUi')&&!['executorUiState','executorUiLibrary','executorUiTourSeen'].includes(k)).forEach(k=>localStorage.removeItem(k));location.reload()}else{reset.dataset.armed=1;reset.textContent='Click again to reset'}};
 
 try{if(!localStorage.getItem('executorUiTheme'))document.querySelector('.accent-swatch[data-value="mono"]').click();
 if(localStorage.getItem('executorUiTourSeen'))$('navHomeBtn').click()}catch(e){}
 })();
 </script>
 
-<script>
-(()=>{
-const $=id=>document.getElementById(id), nav=document.querySelector('.topnav');
-const btn=document.createElement('button');btn.className='icon-btn tip-down';btn.dataset.tip='AI';btn.ariaLabel='AI';
-btn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M11 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 3v4M17 5h4"/></svg>';
-nav.insertBefore(btn,$('navSettingsBtn'));
-const page=document.createElement('div');page.className='ai';page.hidden=true;
-page.innerHTML=`<aside><button class="new">New chat</button><div class="chats"></div><div style="margin-top:auto">AI relay</div><input class="key" type="password" placeholder="Relay token" aria-label="Relay token"><input class="model" aria-label="Relay address"></aside>
-<main><div class="top"><button class="side">Chats</button></div><div class="log"></div>
-<div class="ask"><button class="clip" title="Attach a file">+</button><textarea rows="1" placeholder="Ask AI for help…"></textarea><button class="send" aria-label="Send">↑</button></div><input type="file" hidden accept=".lua,.luau,.txt,.json"></main>`;
-document.querySelector('.titlebar').after(page);
-const q=c=>page.querySelector(c), log=q('.log'), box=q('textarea'), key=q('.key'), model=q('.model'), file=q('input[type=file]');
-const get=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}}, set=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-try{localStorage.removeItem('executorUiAiKey')}catch(e){}
-let chats=[];try{chats=JSON.parse(get('executorUiAiChats','[]'))||[]}catch(e){}
-let cur=null, attached=null, busy=false;
-key.value=get('executorUiAiToken','');model.value=get('executorUiAiRelay','http://127.0.0.1:8787/chat');
-key.onchange=()=>set('executorUiAiToken',key.value.trim());model.onchange=()=>set('executorUiAiRelay',model.value.trim());
-const save=()=>set('executorUiAiChats',JSON.stringify(chats.slice(0,30)));
-const mk=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n};
-function draw(){
-  const side=q('.chats');side.textContent='';
-  chats.forEach(c=>{const row=mk('div','top'),open=mk('button','',c.title),del=mk('button','','×');open.style.cssText='flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-align:left';del.ariaLabel='Delete chat';
-    open.onclick=()=>{cur=c;draw()};del.onclick=()=>{chats=chats.filter(x=>x!==c);if(cur===c)cur=null;save();draw()};row.append(open,del);side.append(row)});
-  log.textContent='';
-  if(!cur){const e=mk('div','empty'),chips=mk('div','chips');e.append(mk('h2','','What are we building?'),mk('small','','Paste your code or attach a file.'),chips);
-    [['Explain a script','Explain this script:'],['Optimize Lua','Optimize this Lua:'],['Find issues','Find issues in this code:'],['Add comments','Add comments to this code:']].forEach(([t,p])=>{const b=mk('button','',t);b.onclick=()=>{box.value=p+'\n';box.focus()};chips.append(b)});log.append(e);return}
-  cur.msgs.forEach(m=>{const d=mk('div','msg '+m.role,m.show||m.text);
-    if(m.role==='model'){const c=mk('button','','Copy');c.onclick=()=>navigator.clipboard.writeText(m.text);d.append(document.createElement('br'),c)}log.append(d)});
-  if(busy)log.append(mk('div','msg','Thinking…'));log.scrollTop=log.scrollHeight;
-}
-async function send(){
-  const t=box.value.trim();if(busy||(!t&&!attached))return;
-  if(!key.value.trim()){q('aside').hidden=false;key.focus();key.placeholder='Enter your relay token first';return}
-  if(!cur){cur={title:(t||attached.name).slice(0,30),msgs:[]};chats.unshift(cur)}
-  const chat=cur;
-  chat.msgs.push({role:'user',text:attached?`${t}\n\n--- ${attached.name} ---\n${attached.body}`:t,show:attached?`${t}\n[${attached.name}]`:t});
-  attached=null;q('.clip').textContent='+';box.value='';busy=true;draw();
-  try{
-    const r=await fetch(model.value.trim(),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key.value.trim()},body:JSON.stringify({messages:chat.msgs.filter(m=>!m.error).map(m=>({role:m.role==='model'?'assistant':'user',content:m.text}))})});
-    const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);
-    const out=j.choices?.[0]?.message?.content;if(!out)throw new Error('Empty response');
-    chat.msgs.push({role:'model',text:out});
-  }catch(e){const last=chat.msgs[chat.msgs.length-1];box.value=last.text;chat.msgs.push({role:'model',text:'Request failed: '+e.message,error:true});last.error=true}
-  busy=false;save();draw();
-}
-q('.send').onclick=send;box.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
-q('.new').onclick=()=>{cur=null;draw()};q('.side').onclick=()=>q('aside').hidden=!q('aside').hidden;
-q('.clip').onclick=()=>file.click();file.onchange=async()=>{const f=file.files[0];if(!f)return;attached={name:f.name,body:await f.text()};q('.clip').textContent=f.name;file.value=''};
-const pages=['editorPage','hubPage','settingsPage'].map($), home=document.querySelector('.home');
-const leave=()=>{page.hidden=true;btn.classList.remove('active')};
-btn.onclick=()=>{pages.forEach(p=>p.hidden=true);home.hidden=true;$('drawer').hidden=true;nav.querySelectorAll('.icon-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');page.hidden=false};
-$('navHomeBtn').addEventListener('click',leave);
-const mo=new MutationObserver(()=>{if(pages.some(p=>!p.hidden))leave()});pages.forEach(p=>mo.observe(p,{attributes:true,attributeFilter:['hidden']}));
-draw();
-})();
-</script>
 </body>
 </html>
