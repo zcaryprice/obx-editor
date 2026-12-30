@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>
+  // EDIT ME: the Roblox version your build supports, e.g. "version-0123456789abcdef"
+  window.SUPPORTED_ROBLOX_VERSION = "";
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OblivionX</title>
@@ -4873,9 +4877,11 @@ nav.innerHTML='<button class="icon-btn tip-down" id="navHomeBtn" data-tip="Home"
 
 const home=el(`<h1>Home</h1><h2>Status</h2><div class="box">
 <div class="row"><span>Roblox session<small>Updates when the host answers Attach</small></span><span class="att">Not attached</span></div>
+<div class="row"><span>Supported version<small id="verNote">Waiting for the app</small></span><span id="verId">—</span></div>
 <div class="row"><span>Library<small>Saved scripts</small></span><span id="libCount">0</span></div></div>
 <h2>Quick actions</h2><div class="box">${[['Editor','Write and run Lua scripts.','navEditorBtn'],['Script Hub','Browse ScriptBlox.','navHubBtn'],['Settings','Appearance, editor and console.','navSettingsBtn']].map(a=>`<div class="row"><span>${a[0]}<small>${a[1]}</small></span><button class="mini-btn" data-go="${a[2]}">Open</button></div>`).join('')}</div>`,'home');
 home.hidden=true;bar.after(home);
+home.querySelector('#verId').textContent=window.SUPPORTED_ROBLOX_VERSION.trim()||'—';
 home.onclick=e=>{const g=e.target.dataset.go;if(g)$(g).click()};
 const pages=['editorPage','hubPage','settingsPage'].map($);
 const lib=()=>{try{const v=JSON.parse(localStorage.getItem('executorUiLibrary'));return Array.isArray(v)?v:[]}catch(e){return[]}};
@@ -4887,6 +4893,10 @@ const st=el('<span class="att">Not attached</span><span><span id="pos">Ln 1, Col
 $('editorPage').append(st);
 const wait=setInterval(()=>{const e=window.monaco&&monaco.editor.getEditors&&monaco.editor.getEditors()[0];if(!e)return;clearInterval(wait);
   e.updateOptions({automaticLayout:true});e.onDidChangeCursorPosition(v=>$('pos').textContent=`Ln ${v.position.lineNumber}, Col ${v.position.column}`)},300);
+const hostState=window.applyState;
+window.applyState=st=>{if(hostState)hostState(st);const want=window.SUPPORTED_ROBLOX_VERSION.trim(),have=st?.installedVersion||'';
+  $('verId').textContent=want||have||'—';
+  $('verNote').textContent=!want?'Installed version · supported version not set':!have?'Roblox install not found':want===have?'Installed version · compatible':'Installed '+have+' · not compatible'};
 const hostAttach=window.hostAttachState;
 window.hostAttachState=on=>{if(hostAttach)hostAttach(on);document.querySelectorAll('.att').forEach(n=>n.textContent=on?'Attached':'Not attached')};
 
